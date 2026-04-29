@@ -1,0 +1,125 @@
+# rolivino — Roadmap & TODOs
+
+> **rolivino** = roguelike-visual-novel 引擎。本檔記錄引擎層的工作清單。第一個搭載 rolivino 的遊戲是 **Recursive College**（reference implementation，在獨立 repo）。
+
+---
+
+## v1（MVP 前必做 — 可同步進行）
+
+### [P1] Pure-function engine 骨架（types.ts + Reducer + Replay log）
+- **What**: `(state, intent) → newState` 純函式 reducer；Intent log 自動記錄；Universe / Content / State / Meta / Mechanics 五層 types 完整定義
+- **Why**: 引擎核心。所有後續系統都建在這之上
+- **Depends on**: 無
+- **Context**: `engine_design.md` 的五層架構需具體化成 `types.ts` 合約；採 pure-function + replay log 設計（見 [ADR-001](./adr/001-pure-function-engine.md)）
+
+### [P1] Schema migration registry 機制
+- **What**: `SaveLoader` 偵測 `schema_version` 不一致 → 查 migration registry → 套用 vN→vN+1 鏈式 migrators
+- **Why**: 內容更新後玩家舊存檔不能 break
+- **Effort**: S
+- **Context**: 每次 schema bump 必須提供 migrator + round-trip test。Universe content_version 由 CI 自動 bump
+
+### [P1] Content lint CLI（`bun run lint:content`）
+- **What**: Zod schemas + ID reference checker + image asset existence + orphan detection；CI 必跑
+- **Why**: 數百個 events × 多 ID 引用，typo 必然發生
+- **Depends on**: types.ts
+- **Context**: 載入時 + dev-time 都要跑；CI block PR if 不過
+
+### [P1] AI 文字 pipeline（provider-agnostic dev CLI）
+- **What**: `prompts/text/` templates；`runLLM(prompt, provider)` 抽象；voice consistency check
+- **Why**: 內容噴發期沒它會卡 4-6 週
+- **Effort**: M
+- **Context**: Provider Claude / GPT / Gemini 都要支援；不寫死
+
+### [P1] AI 圖像 pipeline（provider-agnostic dev CLI）
+- **What**: `prompts/image/` style anchor + character reference sheet（face lock / IPAdapter）+ location reference + portrait state generation；`runImage(prompt, provider, refs)` 抽象
+- **Why**: 引擎假設視覺資產可全 AI-generated；圖一致性是 #1 製作風險
+- **Effort**: M-L
+- **Context**: 簡易版：固定 seed + ref image。進階版（ControlNet workflows / ComfyUI）→ v1.5
+- **Depends on**: 視覺風格 anchor（由 reference implementation 提供，例：Recursive College 的 DESIGN.md）
+
+### [P1] Universe Authoring Guide
+- **What**: `docs/AUTHORING.md` — 「如何寫一個 Universe」的開發者文件
+- **Why**: 新 universe 開工時的入門禮物；證明引擎泛用性的書面合約
+- **Effort**: S
+- **Depends on**: types.ts 穩定
+
+### [P1] ADR 系統 for 引擎決定
+- **What**: `docs/adr/` 資料夾；每個重大引擎決定一篇 ADR
+- **Why**: 引擎演進過程的決策歷程要可追溯
+- **Effort**: S
+
+---
+
+## v1.5（v1 ship 後 ~2 個月）
+
+### [P1] Aggregate stats backend 框架
+- **What**: 引擎側 hook + 資料 schema 對齊；後端最小：單 endpoint 接收 anonymous run-end summary、aggregate by (universe_version, ending_id)
+- **Why**: 提供類似「N% of players unlocked this ending」這種 player-experience 向 aggregate stats 框架
+- **Effort**: M
+- **Platform 候選**: Supabase / Vercel KV / Cloudflare D1
+- **Context**: v1 已預留 schema shape；v1.5 才接後端
+
+### [P1] Image consistency advanced tooling
+- **What**: ControlNet workflows / ComfyUI 整合 / 進階 face lock；character drift detection（pipeline 自動跑 face similarity score）
+- **Why**: v1 簡易版 face lock 在角色多事件下會 drift；advanced 版才壓得住
+- **Effort**: M-L
+- **Depends on**: v1 image pipeline
+
+### [P2] Replay sharing infra
+- **What**: 玩家匯出 Intent log + content snapshot ID；他人匯入後可 replay 那輪
+- **Why**: Pure-function 設計天然支援；社群分享自帶能力
+- **Effort**: S（基礎設施已備）
+
+### [P2] Cross-browser test 框架
+- **What**: Playwright matrix 加 Firefox + Safari
+- **Why**: v1 Chromium-only
+- **Effort**: S
+
+### [P2] PWA / install-to-home 支援
+- **What**: manifest.json + service worker（最小快取策略，不離線）
+- **Effort**: S
+
+### [P2] Adversarial QA fuzz suite
+- **What**: 隨機產生 1000 條 malicious Intent；malformed content lib；malicious save import → 全部不能 break
+- **Why**: v1 已含基本 hostile 測試，pro 級壓力測補
+- **Effort**: M
+
+---
+
+## v2+（長期）
+
+### [P1] 第二 universe 驗證引擎泛用性
+- **What**: 用「換 `universe.json` + 換 `content/`」+ <20% 引擎 patch 完成不同題材的作品
+- **Why**: 這才是引擎泛用性的真正試金石
+- **候選 universe**: 科幻艦船 / 職場新創 / 奇幻學徒
+- **Note**: 第二作會是新 game repo
+
+### [P2] 內容包系統（Universe pack as SKU）
+- **What**: Universe 可以打包成獨立 distributable
+- **Why**: 開放潛在內容生態
+- **Effort**: M
+- **Depends on**: 至少 2 個 universe 存在
+
+### [P2] i18n 框架
+- **What**: 引擎側 i18n hooks（內容欄位 string-id 對應；多 locale 載入）
+- **Effort**: M
+- **Note**: 引擎只提供 framework；翻譯本身在 game repo
+
+### [P3] WCAG AA 引擎側 primitives
+- **What**: 引擎側 a11y primitives（announce hooks、focus 管理、reduced-motion utility）
+- **Effort**: M
+- **Note**: v1 已含基本（鍵盤、reduced-motion、文字大小）
+
+### [P3] Spectator framework / OBS overlay primitives
+- **What**: 引擎側 StateExporter + spoiler-safe filter；具體 overlay 在遊戲 repo
+- **Effort**: S（StateExporter） + M（overlay primitives）
+
+---
+
+## 引擎品質 / 開發者體驗（持續）
+
+- [P2] Replay scrubber dev tool 強化（時間軸 UI、state diff highlight、intent flag filter）
+- [P2] Engine API reference docs 自動生成（從 types.ts JSDoc）
+- [P3] 引擎 storybook（每個 Resolver 視覺化展示輸入輸出）
+- [P3] Engine performance regression suite（benchmark 場景）
+- [P3] Example universe（3-turn micro-test universe 作為 demo + 自動化測試 fixture）
