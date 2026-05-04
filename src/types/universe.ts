@@ -45,7 +45,7 @@ export interface PhaseMarker {
   to: number;
 }
 
-/** Maps a numeric value to a player-facing descriptor (e.g. 67 -> "擅長"). */
+/** Maps a numeric value to a player-facing descriptor band. */
 export interface DescriptorBand {
   from: number;
   label: LocalizedString;
