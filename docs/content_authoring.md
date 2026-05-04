@@ -1,0 +1,221 @@
+# rolivino — Content Authoring Guide
+
+寫一個 universe 的內容（events、characters、items、actions⋯）時的設計指南與 idiom。
+
+引擎的型別定義在 `src/types/`。本文件補充那些 type 之外的**慣例與設計原則**——code comment 不會告訴你「為什麼」，這份文件會。
+
+---
+
+## 設計準則：個性是結果，不是條件
+
+**Personality 軸是玩家做選擇後的累積結果，不是篩選下個選擇的依據。**
+
+- ❌ Choice.requires 用 `personality_in_range`
+- ❌ Event.trigger 用 `personality_in_range` 作主要 gate
+- ✅ Ending.trigger 用 `personality_in_range`（year-end 結算才看）
+- ✅ Achievement.unlock_conditions 用 `personality_in_range`（一輪走完才檢視）
+- ✅ ExtremityArc 啟動的內部 flag 一次性 trigger event 用 `personality_in_range`（單一 trigger，後續 events 用 flag）
+
+**為什麼？** 個性軸顯示給玩家的方式是「事後 reveal」（year-end 才揭曉軌跡）。如果它變成過程中的 gate，玩家會被迫**反推自己現在的個性值**（「我這樣選會不會把 social 推太高」），破壞心理測驗式體驗 + meta 入戲。
+
+---
+
+## 設計準則：Choice 條件要設遠一點
+
+「一開始就通過」的條件**沒有意義**。Choice.requires 應該反映**玩家累積的真實狀態**。
+
+### 好的條件
+
+```
+relationship_in_range  你和這個人關係要夠好才能約他出門
+skill_in_range         運動技能練起來才能參加長跑
+flag_set               必須先發生過某個 prerequisite event
+reputation_in_range    某個圈子內有點名氣才能拿到資源
+resource_in_range      要有錢 / 體力 / 時間
+item_grant 後的 flag   持有某 item 才能解鎖
+```
+
+### 壞的條件
+
+- `personality_in_range`（見上一節）
+- 純 `turn_in_range` 沒搭配其他（用得 lazy）
+- 起始狀態剛好就過的（如 `expression >= 0` 對新玩家就過）
+
+### Pattern：建立距離
+
+```
+turn 1:  「想自我介紹給班花」  ← 永遠可選（建立關係）
+turn 5:  「邀她去學餐」         ← requires relationship >= 20（已建立熟識）
+turn 10: 「跟她說喜歡她」       ← requires relationship >= 50（已建立親近）
+turn 15: 「告白」               ← requires relationship >= 80（接近親密）
+```
+
+每個 choice 的條件比前一個遠一步，玩家需要持續經營才能解鎖。**這就是 VN 該有的張力。**
+
+---
+
+## 設計準則：unmet_hint 用敘述句、不顯示數字
+
+當 Choice 的 requires 沒滿足而 grayed，可以用 `unmet_hint` 給玩家**描述性提示**：
+
+```json
+"unmet_hint": "你和林同學還不夠熟"
+"unmet_hint": "你的運動技能還不夠"
+"unmet_hint": "你身上錢不夠"
+```
+
+**不要寫**：「需要 relationship >= 50」「需要 athletic >= 30」這種露出數字的版本。維持 VN 的文字質感。
+
+---
+
+## 設計準則：隨機事件要有情境條件
+
+**「校貓擋路」不會在教室裡發生。**
+
+隨機事件除了 probability，要透過 trigger conditions 限定情境：
+
+| 隨機事件 | trigger | 為什麼 |
+|---|---|---|
+| 校貓擋路 | at_location ∈ [校園小徑、校門口、後操場] | 室內不會有貓 |
+| 走廊偶遇學長 | at_location = 系館走廊 + phase ≠ 期末考 | 期末考週大家都去圖書館 |
+| 收到家裡訊息 | at_location = 宿舍 | 在學校時不會收家訊 |
+
+**所有 random event 都該至少有 location 條件**（除非真的全校都可能發生，但這種事件少）。
+
+---
+
+## 設計準則：限制重複頻率
+
+`max_occurrences_per_run` 用來避免**同一個隨機事件在一輪重複到玩家厭煩**。
+
+| 事件類型 | 建議 cap |
+|---|---|
+| 全 universe 唯一型（單次劇情） | once_per_run + max_occurrences 1（其實 once_per_run 就夠） |
+| 角色互動型（你和 X 在咖啡廳） | max 2-3 次 / run |
+| 純氛圍 filler（校貓、學長偶遇） | max 3-5 次 / run |
+| 每週都該發生（如「課堂日常」） | 不設 cap，但 probability 別 = 1 |
+
+---
+
+## Probability Tier（隨機事件機率分級）
+
+不同強度的事件對應不同 probability tier：
+
+| Tier | probability | 使用場景 |
+|---|---|---|
+| 必然 | 1（預設） | 一般 natural event；條件滿足就觸發 |
+| 常見 | 0.3 - 0.6 | 同條件的兩三個 variation 之一 |
+| 稀有 | 0.05 - 0.2 | flavor 事件、有趣不必要的彩蛋 |
+| 非常稀有 | 0.01 - 0.05 | 整輪可能完全不見、看到很特別的事件 |
+
+**設計策略**：稀有事件**多種類**（玩家平均每輪會遇到幾個）；非常稀有事件**少種類但記憶點強**（玩家可能聊到「我有一輪遇到⋯」）。
+
+---
+
+## Event 的三種型態
+
+實作上是 `forced` flag 與 `probability` 的組合。三種常見模式：
+
+### Forced event
+```
+forced: true
+probability: (忽略)
+```
+Turn-start 強制觸發。用於儀式性事件、phase 切換的固定劇情、tutorial。
+
+### Natural event
+```
+forced: false（預設）
+probability: 1（預設）
+```
+Conditions 滿足必然觸發。多數劇情事件屬於這種——玩家做特定 action / 處於特定情境 → 事件發生。
+
+### Random event
+```
+forced: false
+probability: < 1
+max_occurrences_per_run: 設定 cap
+```
+有機率才觸發。強烈建議搭配 location / phase 條件。
+
+---
+
+## Effects 套用順序有意義
+
+`Effect[]` 是 reducer fold——按陣列順序套用，後面的 effect 看得到前面 effect 改完的 state。
+
+```json
+"effects": [
+  { "kind": "skill_add", "skill_id": "academic", "amount": 10 },
+  { "kind": "achievement_check", ... }   // 看的是已加 +10 後的學業
+]
+```
+
+寫的時候有意識地排序：**先變化、再判定**。
+
+---
+
+## Choice → Effects → Branch 的順序
+
+玩家選了 choice 後：
+1. Choice.effects 套用（state 變動）
+2. Choice.branch_to_event_id 跳到下一個 event（如果有）
+3. 若無 branch：Event.outcomes 套用、event 結束
+
+**branch_to_event_id 之後的事件看到的是 effects 套用過的 state。** 這允許「選某選項 → 改寫關係 → 進入因關係改變才會解鎖的衍生事件」這種流程。
+
+---
+
+## once_per_run vs once_per_save
+
+| 屬性 | 用途 | 引擎自動管理 |
+|---|---|---|
+| `once_per_run` | 此事件在當前 run 只觸發一次 | 是（自動 set 內部 flag `__event_seen_<id>__`） |
+| `once_per_save` | 此事件在 PlayerProgress 內所有 runs 加總只觸發一次 | 是（查 run_history 判定） |
+
+**once_per_save 用得很少**——只用於：tutorial / 第一次玩才看到的歡迎 / 全局 N 輪才解鎖的特殊獨白。
+
+---
+
+## Scene 寫作慣例
+
+- `speaker`：character_id 給角色對白，`'narrator'` 給旁白，`undefined` 給純描述
+- `portrait_state`：character 的 portrait 變體（'smile' / 'shocked' / 'thoughtful'⋯）；speaker 是 narrator/undefined 時忽略
+- `text`：對白寫成自然口語、不要過度文學化（除非角色設定就是文藝）
+- `background_override`：少用，只在戲劇效果（閃回、夢、特殊場景）時開
+
+---
+
+## Choice 寫作慣例
+
+- `id`：在所屬 event 內唯一。replay log + 未來 aggregate stats（「N% 玩家選此選項」）會用到
+- `text`：以**第一人稱動作**開頭，像「認真聽他說」「舉手問他」「裝沒看到」——不要 meta 化（如「選擇 A」）
+- 至少 2 個 choices（如有 choices）；常見 3-4 個
+- 一個 choice 應該對應**有意義的個性 / 關係 / skill 影響**——不要寫「點繼續」這種無內容選項
+
+---
+
+## 設計準則：Random event 的條件範例（修正版「校貓擋路」）
+
+```json
+{
+  "id": "ev_random_campus_cat",
+  "trigger": {
+    "type": "and",
+    "conditions": [
+      { "type": "phase", "phase_id": "general" },
+      { "type": "or", "conditions": [
+          { "type": "at_location", "location_id": "campus_path" },
+          { "type": "at_location", "location_id": "main_gate" },
+          { "type": "at_location", "location_id": "back_field" }
+      ]}
+    ]
+  },
+  "probability": 0.05,
+  "max_occurrences_per_run": 3,
+  "scenes": [...],
+  "choices": [...]
+}
+```
+
+`general` phase + 戶外 location + 5% 機率 + 一輪最多 3 次。期望「玩家偶爾會遇到，但不會煩」。
