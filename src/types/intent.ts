@@ -1,0 +1,76 @@
+/**
+ * Intent — discrete player input that drives the engine forward.
+ * Reducer applies one Intent at a time: (session, intent, ctx) -> newSession.
+ * The full Intent log is the replay log; given the same content, replay is deterministic.
+ * See docs/runtime_flow.md for the dispatch model.
+ */
+
+import type { RunState } from './runstate';
+import type { Universe } from './universe';
+import type { ContentLibrary } from './content';
+import type { PlayerProgress } from './progress';
+
+/** Player-initiated input. Discriminated by `kind`. */
+export type Intent =
+  | { kind: 'select_protagonist'; protagonist_id: string }
+  | { kind: 'select_discrete_option'; step_id: string; option_id: string }
+  | { kind: 'select_items'; item_ids: string[] }
+  | { kind: 'confirm_departure' }
+
+  | {
+      kind: 'execute_action';
+      action_id: string;
+      location_id: string;
+      companion_character_ids?: string[];
+    }
+  | { kind: 'select_choice'; event_id: string; choice_id: string }
+  | { kind: 'end_turn' }
+  | { kind: 'purchase_item'; item_id: string }
+  | { kind: 'use_item'; item_id: string }
+
+  | { kind: 'abandon_run' };
+
+/** Accumulating selections during the pre-run setup sequence. */
+export interface PreRunSelections {
+  protagonist_id?: string;
+  /** step_id -> option_id chosen for discrete_choice steps. */
+  discrete_choices: Record<string, string>;
+  item_ids: string[];
+  /** Index into universe.pre_run_setup_steps; advances after each setup intent. */
+  current_step_index: number;
+}
+
+/**
+ * Top-level engine session state.
+ * Pre-run accumulates selections; in-run holds the live RunState; run-ended is a frozen snapshot.
+ */
+export type SessionState =
+  | { kind: 'main_menu' }
+  | { kind: 'pre_run'; selections: PreRunSelections; intent_log: Intent[] }
+  | {
+      kind: 'in_run';
+      run: RunState;
+      intent_log: Intent[];
+      /** Optional event-playback marker; set when an event is awaiting select_choice. */
+      awaiting_choice?: { event_id: string };
+    }
+  | {
+      kind: 'run_ended';
+      run: RunState;
+      ending_id: string;
+      intent_log: Intent[];
+    };
+
+/** Read-only context passed to every reducer call. */
+export interface ReducerContext {
+  universe: Universe;
+  content: ContentLibrary;
+  progress: PlayerProgress;
+}
+
+/** Reducer signature. Pure function: same inputs -> same outputs, no side effects. */
+export type Reducer = (
+  session: SessionState,
+  intent: Intent,
+  ctx: ReducerContext
+) => { session: SessionState; progress: PlayerProgress };
