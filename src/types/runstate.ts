@@ -56,6 +56,9 @@ export interface RunState {
   /** Last action executed this turn (cleared at turn start). */
   last_action_id?: string;
 
+  /** Set when an event is mid-playback awaiting select_choice. Cleared once choice resolves. */
+  ongoing_event?: { event_id: string };
+
   /**
    * Personality vector — single cached state per axis.
    * Updated by personality_impact effect using asymmetric-resistance blend (see PersonalityResolver).

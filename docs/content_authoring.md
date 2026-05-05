@@ -280,6 +280,48 @@ max_occurrences_per_run: 設定 cap
 
 ---
 
+## 引擎擴充點 — 嵌入小遊戲 / 自訂玩法
+
+引擎核心是 VN-style scenes/choices，但設計時預留三條擴充路徑：
+
+### 路徑 A — Custom Effect / Condition（無 UI、最輕量）
+
+```jsonc
+{ "kind": "custom", "effect_id": "your_custom_logic", "args": { ... } }
+```
+
+引擎啟動時註冊 handler。適合：一次性 game-specific 計算、複合條件、特殊獎勵流程。**沒有自己的 UI 渲染**。
+
+### 路徑 B — Action 子類型擴充（小遊戲、商店 sub-UI）
+
+未來 Action 可以是 discriminated union：
+```typescript
+type Action =
+  | { kind: 'standard'; effects: Effect[]; ... }
+  | { kind: 'mini_game'; mini_game_id: string; mini_game_args: ... }
+  | { kind: 'shop'; shop_id: string }
+```
+
+執行時 engine dispatch：standard 走一般流程、mini_game 把控制權給 registered handler、shop 開商店面板。**有獨立 UI**。
+
+### 路徑 C — Event 子類型擴充（事件中嵌小遊戲）
+
+同樣 Event 可以 discriminated：standard event 用 scenes/choices；special-kind event 自訂 mini-game playback。intro_scenes → mini-game → outcomes_resolver 套對應 effects。
+
+### 何時用哪條
+
+| 需求 | 用路徑 |
+|---|---|
+| 連續 N 週做某事的成就判定 | A（custom condition） |
+| 複合算式的 effect | A（custom effect） |
+| 籃球小遊戲、節奏小遊戲、棋類 | B 或 C |
+| 商店買道具（內建） | B（shop kind，v1 規劃） |
+| 心理測驗式插曲 | C（mini-game inside event） |
+
+**v1 預設只實作 A 與 shop 變體。** 需要真實小遊戲時再擴 B/C — 架構不阻止。
+
+---
+
 ## 設計準則：Random event 的條件範例（修正版「校貓擋路」）
 
 ```json

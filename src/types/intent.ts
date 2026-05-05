@@ -47,13 +47,7 @@ export interface PreRunSelections {
 export type SessionState =
   | { kind: 'main_menu' }
   | { kind: 'pre_run'; selections: PreRunSelections; intent_log: Intent[] }
-  | {
-      kind: 'in_run';
-      run: RunState;
-      intent_log: Intent[];
-      /** Optional event-playback marker; set when an event is awaiting select_choice. */
-      awaiting_choice?: { event_id: string };
-    }
+  | { kind: 'in_run'; run: RunState; intent_log: Intent[] }
   | {
       kind: 'run_ended';
       run: RunState;
