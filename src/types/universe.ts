@@ -110,7 +110,10 @@ export interface Universe {
   resource_types: ResourceType[];
 
   constants: {
-    personality_window_size: number;
+    /** Resistance multiplier when impact is in the same direction as current value (0..1). Higher = more sticky. */
+    personality_resistance_along: number;
+    /** Resistance multiplier when impact opposes current value (0..1). Should exceed personality_resistance_along. */
+    personality_resistance_against: number;
   };
 
   pre_run_setup_steps: PreRunSetupStep[];

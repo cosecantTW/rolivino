@@ -4,13 +4,6 @@
  * See docs/content_authoring.md and docs/runtime_flow.md for semantics.
  */
 
-/** A single personality impact recorded in the sliding window. */
-export interface PersonalityImpact {
-  axis_id: string;
-  amount: number;
-  turn: number;
-}
-
 /** Resource modifier stacked from items / events / pre-run setup. */
 export interface ResourceModifier {
   resource_id: string;
@@ -35,6 +28,14 @@ export interface ActionLogEntry {
   companion_character_ids?: string[];
 }
 
+/** Per-event record of a fired event with player's choice (if any). */
+export interface EventLogEntry {
+  turn: number;
+  event_id: string;
+  /** Choice taken; undefined if event had no choices or was skipped through. */
+  choice_id?: string;
+}
+
 /** A queued notification awaiting turn-end batch display. */
 export interface DeferredNotification {
   kind: 'achievement_unlocked' | 'item_unlocked' | 'item_granted' | 'skill_threshold' | 'custom';
@@ -55,9 +56,11 @@ export interface RunState {
   /** Last action executed this turn (cleared at turn start). */
   last_action_id?: string;
 
-  /** Sliding window of recent personality impacts. Length capped at universe.constants.personality_window_size. */
-  personality_history: PersonalityImpact[];
-  /** Cached weighted aggregate of personality_history. Recomputed on every push. */
+  /**
+   * Personality vector — single cached state per axis.
+   * Updated by personality_impact effect using asymmetric-resistance blend (see PersonalityResolver).
+   * No history retained: extreme positions are sticky by design (see content_authoring.md).
+   */
   personality_vector: Record<string, number>;
 
   skills: Record<string, number>;
@@ -74,16 +77,20 @@ export interface RunState {
   /** Items acquired during the run (shop / event). */
   in_run_inventory: InventoryEntry[];
 
-  /** Events triggered this run, in order. */
-  triggered_events: string[];
-  /** Per-event firing counts (used by max_occurrences_per_run). */
+  /** Ordered log of fired events with chosen options. Subsumes triggered_events. */
+  event_log: EventLogEntry[];
+  /** Per-event firing counts (used by once_per_run and max_occurrences_per_run). */
   event_occurrence_counts: Record<string, number>;
-  /** Events queued by queue_event effect; drained in next event scan. */
+  /**
+   * Events queued by queue_event effect.
+   * FIFO drained at the start of each event scan; queued events fire unconditionally
+   * (skip trigger evaluation; writer-asserted intent).
+   */
   pending_event_queue: string[];
 
   /** Achievements unlocked this run (subset of PlayerProgress.unlocked_achievements). */
   achieved_in_run: string[];
-  /** Notifications batched until turn-end summary card. */
+  /** Notifications batched until turn-end summary card. Cleared after display. */
   deferred_notifications: DeferredNotification[];
 
   /** Per-turn ordered log of executed actions. Used for run-end summary and replay. */

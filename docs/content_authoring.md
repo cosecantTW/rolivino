@@ -6,17 +6,102 @@
 
 ---
 
-## 設計準則：個性是結果，不是條件
+## 設計準則：個性是結果，不是 active 條件
 
-**Personality 軸是玩家做選擇後的累積結果，不是篩選下個選擇的依據。**
+**精確版**：個性軸不該決定**主角主動做什麼**（active），但**可以**影響**世界對主角的反應**（passive）。
 
-- ❌ Choice.requires 用 `personality_in_range`
-- ❌ Event.trigger 用 `personality_in_range` 作主要 gate
-- ✅ Ending.trigger 用 `personality_in_range`（year-end 結算才看）
-- ✅ Achievement.unlock_conditions 用 `personality_in_range`（一輪走完才檢視）
-- ✅ ExtremityArc 啟動的內部 flag 一次性 trigger event 用 `personality_in_range`（單一 trigger，後續 events 用 flag）
+| 條件用在 | Active / Passive | Personality 當條件 OK 嗎 |
+|---|---|---|
+| `Choice.requires` | Active（玩家主動選）| ❌ 不行 |
+| `Action.availability` | Active | ❌ 不行 |
+| `Event.trigger` | Passive（世界對主角的反應）| ✅ 可以 |
+| Character.reaction_rules（NPC 怎麼回你）| Passive | ✅ 可以 |
+| `Achievement.unlock_conditions` | Passive（事後判定）| ✅ 可以 |
+| `Ending.trigger` | Passive（事後判定）| ✅ 可以 |
+| Random event 的 probability tier | Passive | ✅ 可以 |
 
-**為什麼？** 個性軸顯示給玩家的方式是「事後 reveal」（year-end 才揭曉軌跡）。如果它變成過程中的 gate，玩家會被迫**反推自己現在的個性值**（「我這樣選會不會把 social 推太高」），破壞心理測驗式體驗 + meta 入戲。
+**為什麼？** 玩家選擇 Choice / Action 是**塑造**主角個性的方式。如果 Choice 的可選性又被當下個性 gate，會強迫玩家反推自己的個性值，破壞心理測驗式體驗。但「某個學長願不願意搭理你」這種**世界對你的反應**自然受你個性影響——這是隱性的、玩家不需反推就能感覺到。
+
+### 範例（合規）
+
+```jsonc
+// Event：嚴肅學長只在守規矩玩家身上發生
+{
+  "id": "ev_serious_senior_advice",
+  "trigger": {
+    "type": "and",
+    "conditions": [
+      { "type": "phase", "phase_id": "general" },
+      { "type": "at_location", "location_id": "library" },
+      { "type": "personality_in_range", "axis_id": "compliance", "min": 50 }
+    ]
+  }
+}
+
+// Character reaction：學長對直率的人比較友善
+{
+  "id": "char_senior_chen",
+  "reaction_rules": [
+    {
+      "if_protagonist_traits": { "type": "personality_in_range", "axis_id": "expression", "min": 30 },
+      "response_modifier": { "tone": "warm", "extra_relationship_per_chat": 5 }
+    }
+  ]
+}
+```
+
+### 範例（違反）
+
+```jsonc
+// ❌ Choice 不該被個性 gate
+{
+  "text": "舉手提問",
+  "requires": { "type": "personality_in_range", "axis_id": "expression", "min": 30 }
+}
+// 應該：玩家始終可以舉手；effects 才反映個性影響
+// 「舉手」這個動作本身在塑造個性，不該被個性篩走
+```
+
+---
+
+## 個性數學模型：cached vector + 不對稱阻力
+
+引擎不保留 personality history 的滑動視窗。`personality_vector` 是單一 cached 狀態，每個 `personality_impact` effect 用以下公式更新：
+
+```
+For axis A on impact i:
+  v = vector[A]
+  extremity = (|v| / 100)^2
+  is_along = sign(i) == sign(v) || v == 0
+  
+  alpha = 1 - (is_along
+                ? universe.constants.personality_resistance_along
+                : universe.constants.personality_resistance_against) * extremity
+  
+  v_new = clamp(v + alpha * i, -100, 100)
+```
+
+**為什麼這樣？**
+- 中性玩家（v≈0）：選擇影響直接（α≈1）→ 個性快速浮現
+- 極端玩家（|v|≈100）：拉回特別難（against 阻力大）→ 個性凝固
+- 從不丟掉「過去的個性」— 不管多久前的選擇，只要曾推到極端就會殘留
+
+**Recursive College 的調校（`resistance_along=0.7`、`resistance_against=0.95`）下的落地值：**
+
+| 當前 v | 順向 +5 落地 | 反向 -5 落地 |
+|---|---|---|
+| 0 | +5.00 | -5.00 |
+| ±50 | ±4.13 | ∓3.81 |
+| ±80 | ±2.76 | ∓1.96 |
+| ±95 | ±1.84 | ∓0.71 |
+| ±100 | ±1.50 | ∓0.25 |
+
+「年輕時欺負過人，老了想完全洗白幾乎不可能」就是 against=0.95 的數學表達。
+
+設計者可以調 universe.constants 改變個性「軟硬度」：
+- 想讓玩家容易切換人設（更輕快） → 兩個 resistance 都調低
+- 想讓極端結局更稀有 → 拉高 along 阻力（推到極端難）
+- 想讓「黑化」/「洗白」更困難 → 拉高 against 阻力
 
 ---
 
