@@ -31,5 +31,8 @@ export type Condition =
   | { type: 'event_seen_this_run'; event_id: string }
   | { type: 'event_seen_ever'; event_id: string }
   | { type: 'achievement_unlocked'; achievement_id: string }
+  | { type: 'runs_completed_in_range'; min?: number; max?: number }
+  | { type: 'item_in_loadout'; item_id: string }
+  | { type: 'item_in_inventory'; item_id: string }
 
   | { type: 'custom'; predicate_id: string; args?: Record<string, unknown> };

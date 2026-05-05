@@ -7,11 +7,9 @@ import type { Event } from './event';
 import type { Character } from './character';
 import type { Location } from './location';
 import type { Action } from './action';
-
-// Forward-declared content types defined in later stages (7-8).
-export type Item = unknown;
-export type Achievement = unknown;
-export type Ending = unknown;
+import type { Item } from './item';
+import type { Achievement } from './achievement';
+import type { Ending } from './ending';
 
 export interface ContentLibrary {
   events: Map<string, Event>;
