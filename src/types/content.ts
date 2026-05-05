@@ -4,16 +4,15 @@
  */
 
 import type { Event } from './event';
+import type { Character } from './character';
+import type { Location } from './location';
+import type { Action } from './action';
 
-// Forward-declared content types defined in later stages (6-8).
-export type Character = unknown;
-export type Location = unknown;
-export type Action = unknown;
+// Forward-declared content types defined in later stages (7-8).
 export type Item = unknown;
 export type Achievement = unknown;
 export type Ending = unknown;
 
-/** Read-only content library, keyed by id. */
 export interface ContentLibrary {
   events: Map<string, Event>;
   characters: Map<string, Character>;

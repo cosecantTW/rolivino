@@ -19,7 +19,9 @@ export type Condition =
   | { type: 'resource_in_range'; resource_id: string; min?: number; max?: number }
 
   | { type: 'at_location'; location_id: string }
+  | { type: 'at_location_with_tag'; tag: string }
   | { type: 'last_action_was'; action_id: string }
+  | { type: 'last_companion_was'; character_id: string }
 
   | { type: 'protagonist_is'; protagonist_id: string }
 
