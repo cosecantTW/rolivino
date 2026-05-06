@@ -3,6 +3,8 @@
  * Independent persistence layer separate from the SessionState autosave.
  */
 
+import type { Intent } from './intent';
+
 /** Summary of a completed run, kept in run_history. */
 export interface RunHistoryEntry {
   run_id: string;
@@ -19,8 +21,10 @@ export interface RunHistoryEntry {
   achievements_in_run: string[];
   /** Loadout items the player brought into this run. */
   loadout_item_ids: string[];
-  /** Snapshot of key choice texts for Multiverse Journal display (capped to last N entries by content_version). */
-  key_choice_summaries: { turn: number; event_id: string; choice_id: string }[];
+  /** Full intent log for this run; enables exact replay of any past run. */
+  intent_log: Intent[];
+  /** Cached key choice summaries derived from intent_log + content for fast Journal display. */
+  key_choice_summaries?: { turn: number; event_id: string; choice_id: string }[];
 }
 
 /** Per-universe completion progress. */

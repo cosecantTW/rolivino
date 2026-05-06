@@ -280,6 +280,37 @@ max_occurrences_per_run: 設定 cap
 
 ---
 
+## Item 三分類與劇情 gating 規則
+
+引擎支援三類 item，每類劇情 gating 規則不同：
+
+### Category A — Loadout（Pre-run 帶入）
+- effects 只能是純機制 perks（resource_*_modifier、skill_starting_modifier 等）
+- **絕對禁止** gate 劇情：不可在 effects 裡 set flag、queue event；其他內容也不該用 `item_in_loadout` 條件鎖事件 / choice 整段內容
+- 唯一允許的「item_in_loadout 引用」：對白變體（如 NPC「我看你今天帶了 X」）— 這是 narrative dressing，不是 gating
+- **為什麼？** Loadout 來自跨 run，用它 gate 劇情 = 玩家會感受「我必須先去刷出 item 才能看這段」的作業感
+
+### Category B — Passive（in-run 取得，被動效果）
+- 玩家在 run 中透過事件 / shop 取得，effects 持續生效（while held + activation_conditions 滿足）
+- 可以是純機制（modifier-style）或 0-effect 的「key 道具」（純粹用於被檢查）
+- **可以** gate 劇情：location 用 `item_in_inventory` 條件解鎖、event 用該條件觸發、choice 用該條件 require
+- 為何 B 可以 gate？因為 item 是 in-run 取得，gating 等於「先做 X 才能解鎖 Y」這種**run 內的進展感**，不是跨 run 的作業感
+
+### Category C — Consumable（in-run 使用後消耗）
+- 玩家透過 use_item Intent 主動使用、effects 一次性、count -1
+- **可以** gate 劇情：常見模式「給某 NPC X」「用 X 開鎖」
+- 同 B：in-run 進展感、不是作業感
+
+### 速查
+
+| 條件 | 用在 | 允許嗎 |
+|---|---|---|
+| `item_in_loadout` | Choice.requires / Event.trigger 鎖整段劇情 | ❌ 禁止 |
+| `item_in_loadout` | 對白變體選擇（同 event 內不同 scene 文字） | ✅ OK |
+| `item_in_inventory` | Choice.requires / Event.trigger / Location.discoverability | ✅ OK |
+
+---
+
 ## 引擎擴充點 — 嵌入小遊戲 / 自訂玩法
 
 引擎核心是 VN-style scenes/choices，但設計時預留三條擴充路徑：
