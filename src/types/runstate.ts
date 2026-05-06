@@ -49,6 +49,8 @@ export interface RunState {
   universe_id: string;
   /** Universe content version at run start. Used for migration and replay determinism. */
   content_version: number;
+  /** SHA-256 hash of canonical ContentLibrary at run start. Replay verification anchors here. */
+  content_snapshot_hash: string;
   active_protagonist_id: string;
 
   current_turn: number;

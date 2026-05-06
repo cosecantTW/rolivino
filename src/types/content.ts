@@ -10,6 +10,7 @@ import type { Action } from './action';
 import type { Item } from './item';
 import type { Achievement } from './achievement';
 import type { Ending } from './ending';
+import type { Shop } from './shop';
 
 export interface ContentLibrary {
   events: Map<string, Event>;
@@ -19,4 +20,5 @@ export interface ContentLibrary {
   items: Map<string, Item>;
   achievements: Map<string, Achievement>;
   endings: Map<string, Ending>;
+  shops: Map<string, Shop>;
 }

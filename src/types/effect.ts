@@ -29,6 +29,8 @@ export type Effect =
 
   | { kind: 'relationship_add'; character_id: string; amount: number }
   | { kind: 'relationship_set'; character_id: string; value: number }
+  | { kind: 'relationship_add_companions'; amount: number }
+  | { kind: 'relationship_set_companions'; value: number }
 
   | { kind: 'flag_set'; flag: string }
   | { kind: 'flag_clear'; flag: string }

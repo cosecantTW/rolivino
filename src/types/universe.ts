@@ -118,6 +118,9 @@ export interface Universe {
 
   pre_run_setup_steps: PreRunSetupStep[];
 
+  /** Location id where the player begins each new run. */
+  starting_location_id: string;
+
   /** Numeric → text descriptor mappings for player-facing display. */
   descriptors: {
     skill: DescriptorBand[];

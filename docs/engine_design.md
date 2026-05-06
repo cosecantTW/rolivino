@@ -1,506 +1,248 @@
-# 遊戲引擎初始設計
+# rolivino — 引擎技術架構
+
+> **Canonical contract**：本文件描述當前架構。實作行為由 `src/types/*.ts`（型別合約）+ `docs/runtime_flow.md`（runtime 行為合約）共同定義。  
+> 內容創作慣例見 `docs/content_authoring.md`。
+
+---
 
 ## 設計目標
 
-建立一個**敘事 Roguelike 引擎**，第一部作品是校園日常視覺小說，但引擎本身必須支援：
+建立一個**敘事 Roguelike 引擎**：
 
-1. **抽換 Universe**：完全不同題材、節奏、規模的作品
-2. **增量擴充**：在同一 Universe 內事後追加角色、劇情、場景
-3. **內容與邏輯分離**：所有內容以結構化資料（JSON）儲存，引擎只負責讀取與運行
+1. **抽換 Universe**：完全不同題材、節奏、規模的作品共用同一份引擎程式碼
+2. **增量擴充**：同 universe 內事後追加角色 / 劇情 / 場景，不需動既有檔案
+3. **內容與邏輯分離**：所有內容以結構化資料儲存，引擎只負責讀取與運行
+4. **Pure-function reducer + 完全確定性 replay**：deterministic、test-friendly
 
-> **核心設計原則**：引擎的程式碼裡不應該出現「週」「大學」「社團」等特定設定詞彙。這些都應該是資料層的一部分。
+> **核心設計原則：** 引擎程式碼裡**絕對不能出現**特定設定詞彙（「週」「大學」「社團」「魔法」等）。這些都應該是資料層的一部分。
 
 ---
 
-## 架構分層
-
-引擎由五層組成，每層只依賴下層，不反向依賴：
+## 五層架構
 
 ```
 ┌─────────────────────────────────────┐
-│  Mechanics（機制：回合循環、觸發引擎）  │  ← 程式碼
+│  Mechanics（程式碼）                  │  Reducer + Resolvers
 ├─────────────────────────────────────┤
-│  Meta（跨輪持久狀態）                 │  ← 玩家進度
+│  Meta（玩家進度，跨 run 持久）         │  PlayerProgress
 ├─────────────────────────────────────┤
-│  State（單輪狀態）                    │  ← 當前 Run
+│  State（單輪狀態）                    │  RunState
 ├─────────────────────────────────────┤
-│  Content（角色、場景、事件、情報）     │  ← 可增量擴充
+│  Content（角色、地點、事件、道具⋯）   │  ContentLibrary
 ├─────────────────────────────────────┤
-│  Universe（設定根：規則集）            │  ← 可整套替換
+│  Universe（設定根：規則集）            │  Universe
 └─────────────────────────────────────┘
 ```
 
----
-
-## 第一層：Universe（設定根）
-
-定義整個世界的規則。**抽換 Universe 等於做新作品**。
-
-```typescript
-interface Universe {
-  id: string
-  name: string                    // 例：「大學第一年」
-  description: string
-
-  // 回合定義
-  turn: {
-    unit_label: string            // 例：「週」「天」「月相」「衝刺週期」
-    total_turns: number           // 例：52、20、8
-    phase_markers: PhaseMarker[]  // 階段標記，用來分段敘事
-  }
-
-  // 個性維度（建議 3–4 個）
-  personality_dimensions: {
-    axis_id: string
-    pole_a_label: string          // 例：「獨處」
-    pole_b_label: string          // 例：「群聚」
-    initial_value: number         // 起始值（通常 0，範圍 -100 ~ +100）
-  }[]
-
-  // 名聲圈子的種類
-  reputation_circles: {
-    id: string
-    name: string                  // 例：「文學社」「籃球隊」
-  }[]
-
-  // 資源類型（每回合可消耗的東西）
-  resource_types: {
-    id: string
-    label: string                 // 例：「時間格」「體力」「金錢」
-    per_turn_amount: number       // 每回合補充的量
-  }[]
-
-  // 全域常數
-  constants: {
-    intel_slots_per_run: number   // 每輪可帶入的情報數量
-    personality_window_size: number  // 個性計算用的滑動視窗
-  }
-}
-```
-
-### Universe 範例對照
-
-| 維度 | 校園劇 | 科幻艦船 | 職場新人 |
-|------|--------|---------|---------|
-| `unit_label` | 週 | 睡眠週期 | 衝刺週期 |
-| `total_turns` | 52 | 30 | 12 |
-| 個性軸 | 獨處↔群聚 / 守規矩↔不在乎 | 服從↔反叛 / 個人↔集體 | 任務↔關係 / 風險↔保守 |
-| 名聲圈子 | 社團、系上、宿舍 | 軍官、工程、醫療 | 部門、跨團隊、客戶 |
+每層只依賴下層。Universe 抽換 = 做新作品。Content 增量擴充 = JSON 檔加減、引擎不動。
 
 ---
 
-## 第二層：Content（內容庫）
+## Layer 1: Universe
 
-可以**增量擴充**的所有內容。每種內容都以獨立 JSON 檔儲存。
+定義一個世界的規則。`src/types/universe.ts`。
 
-### Character（角色）
+| 欄位 | 用途 |
+|---|---|
+| `id`, `name`, `description` | 世界識別與簡介 |
+| `schema_version`, `content_version` | save migration 用 |
+| `turn` | 回合單位（unit_label）、總回合（total_turns）、phase markers + default_phase |
+| `personality_dimensions[]` | 個性軸（typically 4-6） |
+| `skill_types[]` | 技能維度（per-run 累積，跨 run 重置） |
+| `reputation_circles[]` | 名聲圈子 |
+| `resource_types[]` | 資源（time / stamina / money 等） |
+| `constants` | 個性 resistance（asymmetric blend 公式參數） |
+| `pre_run_setup_steps[]` | Pre-run UI 流程（含 select_protagonist / discrete_choice / select_items / departure_confirmation） |
+| `starting_location_id` | 每 run 玩家起始地點 |
+| `descriptors` | 數值 → 玩家可見文字（skill / relationship / reputation 三類） |
+| `themes` | trajectory_id → CSS token palette（含必填 `default`） |
 
-```typescript
-interface Character {
-  id: string
-  display_name: string
-  short_description: string
-
-  // 該角色自身的個性座標
-  base_personality: { [axis_id: string]: number }
-
-  // 屬於哪些圈子
-  affiliated_circles: string[]
-
-  // 對主角不同個性的反應規則
-  reaction_rules: {
-    if_protagonist_traits?: PersonalityCondition
-    if_relationship_above?: number
-    response_modifier: ResponseModifier  // 影響對白語氣、選項可見性
-  }[]
-
-  // 何時/何地出現
-  availability: {
-    turn_range?: [number, number]
-    locations?: string[]
-    requires_flag?: string
-  }
-
-  // 該角色的個人事件鏈
-  story_arc_event_ids: string[]
-}
-```
-
-### Protagonist（可選主角）
-
-```typescript
-interface Protagonist extends Character {
-  starting_personality_bias: { [axis_id: string]: number }
-  starting_relationships: { [character_id: string]: number }
-  starting_reputations: { [circle_id: string]: number }
-  unique_event_pool: string[]   // 只有這位主角才會觸發的事件
-}
-```
-
-> **設計重點**：Protagonist 繼承自 Character。這意味著當玩家選了 A 當主角時，B 自動成為一個有完整 reaction_rules 的「配角」，反之亦然。不需要為「A 視角的 B」「B 視角的 A」分別寫資料。
-
-### Location（場景）
-
-```typescript
-interface Location {
-  id: string
-  name: string
-  description: string
-  tags: string[]                // 例：[安靜, 戶外, 社交]
-  unlock_conditions?: Condition
-  resident_character_ids: string[]
-  available_action_ids: string[]
-}
-```
-
-### Action（行動類型）
-
-```typescript
-interface Action {
-  id: string
-  label: string                 // 例：「自習」「找人聊天」
-  resource_cost: { [resource_id: string]: number }
-  personality_impact: { [axis_id: string]: number }
-  flags_set?: string[]          // 執行後設定的旗標
-  available_in_locations?: string[]
-}
-```
-
-### Event（劇情片段）
-
-**整個引擎最重要的單位**。
-
-```typescript
-interface Event {
-  id: string
-  title: string
-
-  // 觸發條件（核心設計）
-  trigger_conditions: {
-    turn_range?: [number, number]
-    location_id?: string
-    after_action_id?: string
-    personality_required?: PersonalityCondition
-    relationship_required?: { character_id: string; min: number; max?: number }
-    reputation_required?: { circle_id: string; min: number }
-    intel_required?: string[]            // 需要某條情報帶入
-    flags_required?: string[]
-    flags_forbidden?: string[]           // 必須沒設過的旗標
-    once_per_run?: boolean
-    once_per_save?: boolean              // 跨輪只觸發一次
-  }
-
-  priority: number               // 多事件競爭時的優先級
-
-  // 對白序列
-  scenes: {
-    speaker?: string             // 角色 id 或 narrator
-    text: string                 // 對白或描述
-    portrait_state?: string      // （可選）視覺狀態
-  }[]
-
-  // 玩家選擇
-  choices: {
-    text: string
-    requires?: Condition         // 此選項是否可見/可選
-    personality_impact?: { [axis_id: string]: number }
-    relationship_impact?: { [character_id: string]: number }
-    reputation_impact?: { [circle_id: string]: number }
-    flags_set?: string[]
-    branch_to_event_id?: string  // 分歧到另一個事件
-  }[]
-
-  // 結束後對狀態的影響
-  outcomes?: {
-    flags_set?: string[]
-    achievements_check?: string[]  // 檢查是否達成這些成就
-  }
-}
-```
-
-### Achievement（成就）
-
-```typescript
-interface Achievement {
-  id: string
-  name: string
-  description: string
-
-  unlock_conditions: {
-    flags_required?: string[]
-    events_completed?: string[]
-    relationship_thresholds?: { character_id: string; min: number }[]
-    reputation_thresholds?: { circle_id: string; min: number }[]
-    custom_predicate?: string    // 進階：自訂條件 ID
-  }
-
-  rewards_intel: string[]        // 解鎖哪些 Intel
-}
-```
-
-### Intel（情報）
-
-```typescript
-interface Intel {
-  id: string
-  description: string            // 給玩家看的描述
-  hint_text: string              // 帶入下輪後的提示文字
-
-  effect: {
-    unlock_event_id?: string     // 讓某事件變得可觸發
-    reveal_location_id?: string  // 揭露某場景
-    boost_initial_reputation?: { circle_id: string; amount: number }
-    custom_effect?: string       // 進階：自訂效果 ID
-  }
-
-  slot_cost: number              // 佔用的情報槽位數，預設 1
-}
-```
+**設計含意：** Universe 抽換 = 換 universe.json 的這些欄位。第二作（科幻 / 職場 / 奇幻）只需重新填、不動引擎程式碼。
 
 ---
 
-## 第三層：State（單輪狀態）
+## Layer 2: Content
 
-每輪 Run 開始時初始化，結束時結算後清空。
+7 個內容類型，每個是 ContentLibrary 內的一個 Map。所有內容 **read-only**。
 
-```typescript
-interface RunState {
-  universe_id: string
-  active_protagonist_id: string
+### `Character`（含 Protagonist 角色）
+單一型別、`is_protagonist?: boolean` 區分。含 base_personality、affiliated_circles、portraits、availability、reaction_rules，以及 protagonist-only 的 starting_* 欄位。`src/types/character.ts`。
 
-  current_turn: number
-  current_phase: string
+### `Location`
+Map 節點。0..1 normalized position、tags、discoverability Condition、available_action_ids、optional shop_id。`src/types/location.ts`。
 
-  // 動態屬性
-  personality_vector: { [axis_id: string]: number }
-  personality_history: PersonalityImpact[]   // 滑動視窗用
+### `Action`
+玩家可執行的活動。availability、resource_costs、effects、prompts_companion、max_per_turn。`src/types/action.ts`。
 
-  relationships: { [character_id: string]: number }
-  reputations: { [circle_id: string]: number }
-  resources: { [resource_id: string]: number }
+### `Event`
+劇情單位。trigger Condition、forced/probability/once_per_run/once_per_save/max_occurrences_per_run、scenes、choices、outcomes、arc_id/sequence_index/tags（dev-time）。`src/types/event.ts`。
 
-  // 帶入的情報
-  active_intel: string[]
+### `Item`
+道具，三類 activation：
+- `loadout`：pre-run 帶入、整 run 持續、**禁止 gate 劇情**
+- `passive`：in-run 持有、可有 activation_conditions、**可 gate 劇情**
+- `consumable`：use_item 觸發單次、**可 gate 劇情**
 
-  // 進度追蹤
-  triggered_events: string[]
-  achieved_in_run: string[]
-  flags: Set<string>
+`src/types/item.ts`。
 
-  // Run 紀錄（給年度回顧用）
-  action_log: { turn: number; action_id: string }[]
-}
-```
+### `Achievement`
+成就。unlock_conditions Condition、rewards Effect[]、hint_when_locked。連續 evaluate（每 effect 套用後 + run-end）。`src/types/achievement.ts`。
 
----
+### `Ending`
+結局。trigger Condition + priority + optional score_formula + trajectory_id + reveal_scenes + rewards。`src/types/ending.ts`。
 
-## 第四層：Meta（跨輪持久狀態）
-
-```typescript
-interface PlayerProgress {
-  unlocked_achievements: string[]
-  unlocked_intel_library: string[]
-  tried_protagonist_ids: string[]
-
-  run_history: {
-    run_id: string
-    universe_id: string
-    protagonist_id: string
-    completed_at: timestamp
-    achievements_in_run: string[]
-    final_personality: { [axis_id: string]: number }
-    summary_data: any
-  }[]
-
-  universe_completion: {
-    [universe_id: string]: {
-      total_events: number
-      seen_events: number
-      total_intel: number
-      collected_intel: number
-    }
-  }
-}
-```
-
-> 在第一版可以全部存在 `localStorage`。
+### `Shop`
+商店。listings（item_id + price + 可選 availability）。Location 引用 shop_id。`src/types/shop.ts`。
 
 ---
 
-## 第五層：Mechanics（運行機制）
+## Layer 3: State (RunState)
 
-引擎的「動詞」——這層是程式碼，不是資料。
+單一 run 的 mutable 狀態。**Reset between runs**（跨 run 不延續）。`src/types/runstate.ts`。
 
-### 主回合循環
-
-```
-loop:
-  1. 進入新 turn → 更新 phase_marker → 補充 resources
-  2. EventTriggerResolver: 掃描所有 Event，找符合條件者
-     - 若有強制觸發事件 → 執行該事件
-     - 若無 → 進入 3
-  3. 列出當前可用 Actions（依 location, character availability, intel）
-  4. 玩家選擇 Action / Location / Character 互動
-  5. ActionExecutor: 執行 action → 套用 personality_impact, resource_cost
-  6. EventTriggerResolver: 再次掃描（action 後可能觸發新事件）
-  7. EventRunner: 執行 event scenes & choices
-  8. OutcomeApplier: 套用 outcomes、檢查 achievements
-  9. AchievementChecker: 達成則寫入 PlayerProgress
-  10. 進入下一 turn
-end loop
-```
-
-### 核心模組
-
-#### EventTriggerResolver
-
-> 「給定當前 RunState，找出所有 trigger_conditions 全滿足的 Event，依 priority 排序，選一個。」
-
-設計重點：**Event 不主動找玩家，而是引擎掃描全部 Event**。新增 Event 完全不需要改既有檔案。
-
-```typescript
-function resolveTriggerableEvents(state: RunState, content: ContentLibrary): Event[] {
-  return content.events
-    .filter(e => !state.triggered_events.includes(e.id) || !e.trigger_conditions.once_per_run)
-    .filter(e => checkConditions(e.trigger_conditions, state))
-    .sort((a, b) => b.priority - a.priority)
-}
-```
-
-#### PersonalityResolver
-
-個性是**最近 N 個選擇的加權平均**，不是單調累加。這讓個性可以隨時間自然變化。
-
-```typescript
-function updatePersonality(state: RunState, impact: PersonalityImpact, windowSize: number) {
-  state.personality_history.push(impact)
-  if (state.personality_history.length > windowSize) {
-    state.personality_history.shift()
-  }
-  // 重新計算當前向量
-  state.personality_vector = aggregateImpacts(state.personality_history)
-}
-```
-
-#### CharacterReactionResolver
-
-當需要某角色對主角做出反應時：
-
-```typescript
-function getCharacterReaction(charId: string, state: RunState): ResponseModifier {
-  const char = getCharacter(charId)
-  for (const rule of char.reaction_rules) {
-    if (matchesPersonality(rule.if_protagonist_traits, state.personality_vector) &&
-        matchesRelationship(rule.if_relationship_above, state.relationships[charId])) {
-      return rule.response_modifier
-    }
-  }
-  return DEFAULT_REACTION
-}
-```
-
-#### IntelLoader
-
-每輪開始時：
-
-```typescript
-function applyIntelToInitialState(state: RunState, selectedIntel: string[]) {
-  for (const intelId of selectedIntel) {
-    const intel = getIntel(intelId)
-    if (intel.effect.unlock_event_id) {
-      state.flags.add(`intel_unlocked_${intel.effect.unlock_event_id}`)
-    }
-    if (intel.effect.boost_initial_reputation) {
-      state.reputations[intel.effect.boost_initial_reputation.circle_id]
-        += intel.effect.boost_initial_reputation.amount
-    }
-    // ...
-  }
-}
-```
+主要欄位：
+- `universe_id` / `content_version` / `content_snapshot_hash` — 識別 + 確定性
+- `active_protagonist_id`、`current_turn`、`current_location_id`、`last_action_id`
+- `personality_vector`（cached，asymmetric blend 累積）
+- `skills` / `relationships` / `reputations`（per-run 累積）
+- `resources` + `resource_modifiers[]` 堆疊
+- `flags`
+- `loadout_item_ids` + `in_run_inventory[]`
+- `event_log[]` + `event_occurrence_counts` + `pending_event_queue[]`
+- `achieved_in_run[]` + `deferred_notifications[]`
+- `action_log[]`
+- `rng_state`（Mulberry32 32-bit）
+- `ongoing_event?: { event_id }`（事件等選擇時 set）
 
 ---
 
-## 資料夾結構建議
+## Layer 4: Meta (PlayerProgress)
 
-```
-project/
-├── engine/                    # 引擎程式碼（與內容無關）
-│   ├── types.ts              # 所有 interface 定義
-│   ├── resolvers/
-│   │   ├── event_trigger.ts
-│   │   ├── personality.ts
-│   │   ├── character_reaction.ts
-│   │   └── intel_loader.ts
-│   ├── runners/
-│   │   ├── turn_loop.ts
-│   │   ├── event_runner.ts
-│   │   └── action_executor.ts
-│   └── persistence/
-│       ├── run_state.ts
-│       └── player_progress.ts
-│
-├── universes/                 # 各個 Universe 的資料
-│   └── campus_year_one/      # 第一部作品
-│       ├── universe.json     # Universe 定義
-│       ├── characters/
-│       │   ├── protagonist_a.json
-│       │   ├── protagonist_b.json
-│       │   ├── npc_*.json
-│       ├── locations/
-│       ├── actions/
-│       ├── events/
-│       ├── achievements/
-│       └── intel/
-│
-└── ui/                       # 前端渲染層
-    ├── scene_renderer.tsx
-    ├── action_picker.tsx
-    └── year_summary.tsx
-```
+跨 run 永續。獨立持久層（不在 SessionState autosave）。`src/types/progress.ts`。
+
+主要欄位：
+- `unlocked_achievements`、`unlocked_item_library`、`unlocked_endings`
+- `tried_protagonist_ids`
+- `run_history[]`（含 intent_log、content_snapshot_hash、final_personality、final_skills 等）
+- `universe_completion[]`（每 universe 的計數統計）
+- `locked_theme_id?`（Settings 鎖定 theme）
+- `schema_version`
 
 ---
 
-## 設計時要時刻提醒自己的事
+## Layer 5: Mechanics
 
-### ❌ 不要這樣寫
+Pure-function reducer + resolvers。`src/types/intent.ts` 含 reducer 簽名；`docs/runtime_flow.md` 含完整 lifecycle。
 
-```typescript
-// 把「週」寫死進引擎
-function isExamWeek(turn: number): boolean {
-  return turn === 17 || turn === 35
-}
-
-// 把「社團」寫死進引擎
-function getClubReputation(state: RunState, club: string): number { ... }
-```
-
-### ✅ 應該這樣寫
+### Reducer 簽名
 
 ```typescript
-// 由 Universe 定義 phase_markers
-function getCurrentPhase(turn: number, universe: Universe): string {
-  return universe.turn.phase_markers.find(p => turn >= p.from && turn <= p.to)?.id
-}
-
-// 圈子是泛化的，不寫死
-function getReputation(state: RunState, circle_id: string): number {
-  return state.reputations[circle_id] ?? 0
-}
+type Reducer = (
+  session: SessionState,
+  intent: Intent,
+  ctx: { universe: Universe; content: ContentLibrary; progress: PlayerProgress }
+) => { session: SessionState; progress: PlayerProgress };
 ```
 
-### 隨時自問：「換成科幻劇還能用嗎？」
+### SessionState
 
-每次寫一個函數、定義一個資料結構時，問自己：「這段邏輯如果用在『太空艦船上的軍官生活』，需要改嗎？」如果需要改超過資料層，那就是設計沒有泛化好。
+```typescript
+type SessionState =
+  | { kind: 'main_menu' }
+  | { kind: 'pre_run'; selections: PreRunSelections; intent_log: Intent[] }
+  | { kind: 'in_run'; run: RunState; intent_log: Intent[] }
+  | { kind: 'run_ended'; run: RunState; ending_id: string; intent_log: Intent[] };
+```
+
+### Intent 種類（10 個）
+
+Pre-run：`select_protagonist` / `select_discrete_option` / `select_items` / `confirm_departure`  
+In-run：`execute_action` / `select_choice` / `end_turn` / `purchase_item` / `use_item`  
+Termination：`abandon_run`
+
+### Resolvers（mechanics 子模組）
+
+| Resolver | 職責 |
+|---|---|
+| `ConditionEvaluator` | 評估 Condition predicate |
+| `EffectApplier` | 套用 Effect 到 RunState（recursive fold） |
+| `EventTriggerResolver` | 掃描可觸發 events（forced / natural / queued） |
+| `PersonalityResolver` | 套用 personality_impact（asymmetric resistance 公式） |
+| `ThemeResolver` | 計算下 run theme（依 ending.trajectory_id） |
+| `EndingResolver` | run-end 結算（priority tier + score_formula tie-break） |
+| `RngResolver` | Mulberry32 advance |
+| `ContentHasher` | SHA-256 of canonical content（snapshot 用） |
 
 ---
 
-## 開發優先順序建議
+## 確定性 Replay
 
-1. **先寫 types.ts**：把所有資料結構先完整定義，這就是引擎的「合約」
-2. **寫一個極小的 Universe**：例如「3 回合的微型場景」，只放 2 個角色、3 個事件
-3. **跑通主回合循環**：能從 Turn 1 走到 Turn 3，過程中觸發至少 1 個事件
-4. **加上 Achievement & Intel**：跑通跨輪流程
-5. **這時引擎骨架完成**，再開始填校園劇的內容
+```
+給定:
+  initial_progress: PlayerProgress
+  universe: Universe
+  content: ContentLibrary（特定 content_snapshot_hash）
+  intent_log: Intent[]
 
-> **關鍵心態**：開發引擎的前半段，產出的「遊戲」會非常粗糙難看，這是正常的。先讓骨架活起來，再讓血肉長出來。
+可重現:
+  final_session: SessionState
+  final_progress: PlayerProgress
+  byte-equal
+```
+
+- RNG state 是 RunState 一部分，每次 random 推進確定性
+- `content_snapshot_hash` 鎖內容版本；replay 跨內容版本會失敗（明確標記、不嘗試適配）
+
+---
+
+## 設計原則
+
+### Pure-function 強制
+- 所有 reducer / resolver / evaluator / applier 是純函式
+- No mutation；每次回傳新 state
+- No side effect；no I/O；no Date.now()（時間用 Intent payload 顯式傳）
+
+### 個性原則（active vs passive）
+- Personality **不該** gate active 玩家選擇（Choice.requires / Action.availability）
+- Personality **可以**用於 passive 反應（Event.trigger / reaction_rules / Achievement / Ending）
+- 詳見 content_authoring.md
+
+### Item gating 原則
+- Loadout（A）絕不 gate 劇情
+- Passive（B）/ Consumable（C）可 gate（in-run 取得 = 進展感不是作業感）
+- 詳見 content_authoring.md
+
+### Roguelike 純度
+- No rewind / no save-scum / single-slot autosave-resume
+- Personality vector 不展示（year-end ceremony 才 reveal）
+- Skills/relationships/reputations 用敘述 descriptor 展示（不顯示數字）
+
+### 引擎擴充點
+- `Condition.custom` / `Effect.custom` / `ScoreFormula.custom`：custom predicate / effect / score handler
+- 每個 handler 須 namespace by universe id + 註冊 + 測試 + 文件
+- handler id 表達 mechanic、不表達 setting noun（content lint 強制）
+
+---
+
+## 相關文件
+
+- [`runtime_flow.md`](./runtime_flow.md) — Reducer lifecycle 完整合約
+- [`content_authoring.md`](./content_authoring.md) — 內容寫作慣例與設計準則
+- [`project_overview.md`](./project_overview.md) — 高層介紹
+- [`adr/`](./adr/) — Architecture Decision Records
+- [`TODOS.md`](./TODOS.md) — Roadmap
+
+---
+
+## 開發優先順序
+
+採「作品優先、引擎為副產品」：
+
+1. **types.ts**（已完成）— 所有 type 合約
+2. **runtime_flow.md**（已完成）— lifecycle 合約
+3. **Vertical slice 內容**（recursive_college repo） — 2 主角、2 NPC、5 location、6-8 action、~15-20 events、5+1 endings
+4. **Reducer 實作 + Zod schemas + content lint CLI**
+5. **Test framework**（vitest，path A-D scenarios + replay determinism）
+6. **CLI mode**（terminal 試玩）
+7. **Web UI**（v1 ship target）
+8. **第二作 universe**（真正驗證引擎泛化）

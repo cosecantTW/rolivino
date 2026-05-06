@@ -25,4 +25,7 @@ export interface Location {
 
   /** Action ids selectable at this location. Empty = decorative-only node. */
   available_action_ids: string[];
+
+  /** Optional shop attached to this location. Engine routes purchase_item Intent here. */
+  shop_id?: string;
 }

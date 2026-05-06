@@ -280,6 +280,36 @@ max_occurrences_per_run: 設定 cap
 
 ---
 
+## 為什麼引擎不提供 first-class「Intel」型別
+
+歷史上引擎曾考慮把跨 run 玩家知識做成 first-class `Intel` content type — 玩家在 codex 看條目、帶進 run 後解鎖事件 / 場景。**這個設計被否決。**
+
+### 原因
+
+> 你帶了 Intel 卡給主角，卻是給玩家參考說你解鎖了什麼，那不是反而很出戲嗎？通常是變成一個 perk（例如每週多一格時間），反而不太應該用這個來篩劇情，因為會有很重的「我就是靠上一輪這個道具進到這裡的」之類的作業感。
+
+問題不是「引擎缺少表達跨 run 知識的型別」，而是「**把跨 run 知識做成可篩劇情的 gating 機制本身就會破壞沈浸感**」。
+
+### 現有設計如何替代
+
+| 跨 run 知識的需求 | 現有機制 |
+|---|---|
+| 玩家自己記得「上輪我在第 5 週見到誰」 | **玩家腦袋**。不需要資料層 |
+| 主角實體持有跨 run 帶入的東西（perk）| `Item` Category A（loadout） |
+| 解鎖過的成就 / endings 視覺化展示 | Codex meta UI（讀 PlayerProgress） |
+| 玩家「策略性選擇」帶什麼進新 run | 選 ≤3 個 unlocked items |
+
+「玩家記得、主角不記得」的張力由**玩家腦袋 + 自由策略選擇**實現，**不**透過遊戲內顯式 UI 展示「你解鎖了哪些 Intel」。後者會把探索感換成 checklist 感。
+
+### 對作者的含意
+
+- 不要在內容裡寫「玩家曾解鎖某 Intel 才能看到此事件」這種 gate
+- 跨 run effect 用 Item 表達（永久 perk）或 Achievement → unlock_item（庫擴增）
+- in-run 探索資訊（玩家「發現」某事）用 **flag** 表達：玩家在當前 run 進度過某 event 而觸發 flag
+- run 結束 → flag 重設 → 下 run 玩家**自己**選擇要不要再走那條路（用自己的記憶決策）
+
+---
+
 ## Item 三分類與劇情 gating 規則
 
 引擎支援三類 item，每類劇情 gating 規則不同：
@@ -308,6 +338,117 @@ max_occurrences_per_run: 設定 cap
 | `item_in_loadout` | Choice.requires / Event.trigger 鎖整段劇情 | ❌ 禁止 |
 | `item_in_loadout` | 對白變體選擇（同 event 內不同 scene 文字） | ✅ OK |
 | `item_in_inventory` | Choice.requires / Event.trigger / Location.discoverability | ✅ OK |
+
+---
+
+## Arc 編寫慣例（dev-time metadata）
+
+`Event` 有三個 dev-time 欄位**不影響 runtime**：
+
+| 欄位 | 用途 |
+|---|---|
+| `arc_id?: string` | 同 arc 的 events 共享此 id |
+| `sequence_index?: number` | arc 內事件的建議順序（visualization / lint 用） |
+| `tags?: string[]` | 自由分類 |
+
+### Arc 是什麼
+
+在內容上，「arc」 = 圍繞同一主題或角色的一連串相關 events。例：
+- `arc_id: "chen_friendship"` — 與陳學長的友情線
+- `arc_id: "extreme_underground"` — 校園地下王極端結局線
+- `arc_id: "main_story"` — 跨多週的主線
+
+### 為什麼 Runtime 不讀 arc
+
+Runtime 只看 trigger / effects，不在乎 arc 結構。原因：保持引擎泛用——arc 是內容組織概念、不是行為機制。
+
+### Arc 對 dev / lint / authoring 的好處
+
+- **Content lint** 規則：`arc_id 相同的 events 應有 sequence_index 形成 chain`
+- **Visualization tool**：把 arc 視覺化為流程圖（哪個 event 接哪個）
+- **LLM batching**：產生同 arc 內容時保持人物語感、節奏一致
+- **Voice consistency check**：傳同 arc_id 所有 events 給 LLM 做整體 review
+
+### 實務建議
+
+- **小 arc**（≤ 5 events）：用同 arc_id + sequence_index 標即可
+- **大 arc**（> 10 events）：考慮拆成子 arc（如 `chen_friendship_act1` / `_act2` / `_climax`）
+- **trigger 銜接**：sequence_index 是建議順序、不是強制——實際銜接靠 flag / event_seen_this_run condition
+
+```jsonc
+// 例：陳學長友情 arc
+{
+  "id": "ev_chen_act1_first_meeting",
+  "arc_id": "chen_friendship",
+  "sequence_index": 1,
+  "tags": ["chen", "intro"],
+  "trigger": { ... at_location library + relationship_chen<10 },
+  ...
+}
+{
+  "id": "ev_chen_act2_coffee",
+  "arc_id": "chen_friendship",
+  "sequence_index": 2,
+  "tags": ["chen", "deepening"],
+  "trigger": {
+    "type": "and",
+    "conditions": [
+      { "type": "event_seen_this_run", "event_id": "ev_chen_act1_first_meeting" },
+      { "type": "relationship_in_range", "character_id": "char_senior_chen", "min": 30 }
+    ]
+  },
+  ...
+}
+```
+
+---
+
+## Custom Handler Governance
+
+`Condition.custom` / `Effect.custom` / `ScoreFormula.custom` 是引擎的 escape hatch — 內容創作者能透過它表達引擎不直接支援的邏輯。**強大但危險**。
+
+### 強制規則
+
+1. **Namespace by universe id**：handler 註冊時帶 universe id（同名 handler 在不同 universe 可獨立實作）
+2. **必須註冊**：未註冊的 custom handler id 在 content lint 階段直接 error
+3. **必須有單元測試**：同 PR 必須附 handler 的測試（覆蓋 happy path + 邊界）
+4. **必須有文件**：handler 的 purpose / args / 回傳值需在 `docs/custom_handlers.md`（暫未存在；首次用 custom 時建立）
+
+### Handler ID 命名規則
+
+**Handler id 表達 mechanic、不表達 setting noun。**
+
+| 範例 | OK / Bad |
+|---|---|
+| `has_any_relationship_above_threshold` | ✅ 純機制（適用任何 universe） |
+| `count_items_with_tag` | ✅ 純機制 |
+| `score_extremity_distance` | ✅ 機制 |
+| `is_exam_week` | ❌ "exam" 是 setting noun → 應寫成 `phase: 'exam_week'` Condition |
+| `met_chen_at_library` | ❌ 寫死角色 + 地點 → 應寫成複合 Condition |
+| `university_credit_check` | ❌ "university" / "credit" 是 setting noun |
+
+### Content lint 規則
+
+未來 lint CLI 會強制：
+- handler id 含 universe-banned setting noun（如 `exam` / `club` / `university` / `magic`）→ warn
+- 引用未註冊的 handler id → error
+- handler 有註冊但無測試 → warn
+
+### 何時用 custom
+
+**用之前先問**：能用 typed Condition / Effect / ScoreFormula 表達嗎？
+
+| 需求 | 不要用 custom，改用⋯ |
+|---|---|
+| 「個性軸 X 在範圍內」| `personality_in_range` |
+| 「擁有道具 X」| `item_in_inventory` |
+| 「曾達到此 achievement」| `achievement_unlocked` |
+| 「在某地做某事後」| `at_location` + `last_action_was` |
+| 「3 連週做某 action」| ⚠️ 需 custom（state-dependent，沒 typed）|
+| 「個性極端度 score」| ⚠️ 需 custom score_formula handler |
+| 「跨多角色關係加總」| ⚠️ 需 custom |
+
+最後三個是合法 custom 用例。前 4 個用 typed 即可。
 
 ---
 

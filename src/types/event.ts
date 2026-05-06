@@ -54,4 +54,11 @@ export interface Event {
   choices?: Choice[];
   /** Mutations applied unconditionally at event end (regardless of choice). */
   outcomes?: Effect[];
+
+  /** Dev-time grouping id for character story arcs and extremity arcs. Runtime ignores. */
+  arc_id?: string;
+  /** Dev-time suggested order within an arc. Used by lint and visualization. Runtime ignores. */
+  sequence_index?: number;
+  /** Free-form authoring tags (not consumed by reducer). */
+  tags?: string[];
 }

@@ -21,6 +21,8 @@ export interface RunHistoryEntry {
   achievements_in_run: string[];
   /** Loadout items the player brought into this run. */
   loadout_item_ids: string[];
+  /** SHA-256 hash of ContentLibrary that this run was played against; replay aborts if hash mismatches current content. */
+  content_snapshot_hash: string;
   /** Full intent log for this run; enables exact replay of any past run. */
   intent_log: Intent[];
   /** Cached key choice summaries derived from intent_log + content for fast Journal display. */

@@ -33,10 +33,10 @@
 ### 各層職責
 
 - **Universe**：定義整個世界規則 — 回合單位 / 個性軸 / 名聲圈子 / 資源類型 / 全域常數 / **theme 對應**（[ADR-004](./004-dynamic-theming-primitive.md)）
-- **Content**：所有可增量擴充的內容（characters / locations / actions / events / endings / extremity_arcs / achievements / intel / location_rumors）
+- **Content**：所有可增量擴充的內容（characters / locations / actions / events / items / achievements / endings / shops）
 - **State**：單輪 RunState — 動態屬性、關係、名聲、資源、帶入情報、進度旗標、Intent log
-- **Meta**：跨輪持久 PlayerProgress — 解鎖成就 / 已知 intel / run history / universe_completion
-- **Mechanics**：引擎程式碼 — 主回合循環、TriggerResolver、PersonalityResolver、EndingResolver、ExtremityResolver、MapResolver、IntelLoader 等。**全是 pure functions**（[ADR-001](./001-pure-function-engine.md)）
+- **Meta**：跨輪持久 PlayerProgress — 解鎖成就 / 已解鎖 item 庫 / 已解鎖 endings / run_history / universe_completion
+- **Mechanics**：引擎程式碼 — Reducer + 子 resolvers（ConditionEvaluator、EffectApplier、EventTriggerResolver、PersonalityResolver、ThemeResolver、EndingResolver、RngResolver、ContentHasher）。**全是 pure functions**（[ADR-001](./001-pure-function-engine.md)）
 
 ### 嚴格規則
 
