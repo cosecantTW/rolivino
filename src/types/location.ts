@@ -3,8 +3,8 @@
  * Multiple actions per location render as a sub-menu after click.
  */
 
-import type { LocalizedString } from './universe';
 import type { Condition } from './condition';
+import type { LocalizedString } from './universe';
 
 export interface Location {
   id: string;

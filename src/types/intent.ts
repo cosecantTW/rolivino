@@ -5,10 +5,10 @@
  * See docs/runtime_flow.md for the dispatch model.
  */
 
-import type { RunState } from './runstate';
-import type { Universe } from './universe';
 import type { ContentLibrary } from './content';
 import type { PlayerProgress } from './progress';
+import type { RunState } from './runstate';
+import type { Universe } from './universe';
 
 /** Player-initiated input. Discriminated by `kind`. */
 export type Intent =
@@ -16,7 +16,6 @@ export type Intent =
   | { kind: 'select_discrete_option'; step_id: string; option_id: string }
   | { kind: 'select_items'; item_ids: string[] }
   | { kind: 'confirm_departure' }
-
   | {
       kind: 'execute_action';
       action_id: string;
@@ -27,7 +26,6 @@ export type Intent =
   | { kind: 'end_turn' }
   | { kind: 'purchase_item'; item_id: string }
   | { kind: 'use_item'; item_id: string }
-
   | { kind: 'abandon_run' };
 
 /** Accumulating selections during the pre-run setup sequence. */
@@ -79,8 +77,4 @@ export type ReducerResult =
   | { ok: false; error: EngineError; session: SessionState; progress: PlayerProgress };
 
 /** Reducer signature. Pure function: same inputs -> same outputs, no side effects. */
-export type Reducer = (
-  session: SessionState,
-  intent: Intent,
-  ctx: ReducerContext
-) => ReducerResult;
+export type Reducer = (session: SessionState, intent: Intent, ctx: ReducerContext) => ReducerResult;

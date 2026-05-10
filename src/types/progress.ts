@@ -10,7 +10,7 @@ export interface RunHistoryEntry {
   run_id: string;
   universe_id: string;
   protagonist_id: string;
-  started_at: number;       // Unix epoch ms (real-world wall clock)
+  started_at: number; // Unix epoch ms (real-world wall clock)
   completed_at: number;
   ending_id: string;
   /** Final personality vector at run end. */

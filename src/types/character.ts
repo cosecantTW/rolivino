@@ -4,8 +4,8 @@
  * See docs/content_authoring.md for design conventions.
  */
 
-import type { LocalizedString } from './universe';
 import type { Condition } from './condition';
+import type { LocalizedString } from './universe';
 
 /** A reaction rule modifies how this character behaves toward the protagonist when its predicate matches. */
 export interface ReactionRule {

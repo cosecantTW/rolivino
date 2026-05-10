@@ -5,9 +5,9 @@
  * Unlocking can trigger rewards (typically unlock_item to expand the player's loadout library).
  */
 
-import type { LocalizedString } from './universe';
 import type { Condition } from './condition';
 import type { Effect } from './effect';
+import type { LocalizedString } from './universe';
 
 export interface Achievement {
   id: string;

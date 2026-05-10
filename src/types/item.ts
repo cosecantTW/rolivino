@@ -3,9 +3,9 @@
  * See docs/content_authoring.md for category-specific story-gating rules.
  */
 
-import type { LocalizedString } from './universe';
 import type { Condition } from './condition';
 import type { Effect } from './effect';
+import type { LocalizedString } from './universe';
 
 /**
  * Restricted Effect subset valid for passive items.

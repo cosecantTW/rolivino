@@ -4,9 +4,9 @@
  * See docs/content_authoring.md for design principles.
  */
 
-import type { LocalizedString } from './universe';
 import type { Condition } from './condition';
 import type { Effect } from './effect';
+import type { LocalizedString } from './universe';
 
 /** A single dialog or description segment. */
 export interface Scene {

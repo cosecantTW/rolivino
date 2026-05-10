@@ -4,10 +4,10 @@
  * then within the tier picks the highest score (computed via score_formula).
  */
 
-import type { LocalizedString } from './universe';
 import type { Condition } from './condition';
 import type { Effect } from './effect';
 import type { Scene } from './event';
+import type { LocalizedString } from './universe';
 
 /** Score formula for tie-breaking within a priority tier. Higher score wins. */
 export interface ScoreFormula {

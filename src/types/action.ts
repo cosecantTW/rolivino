@@ -3,9 +3,9 @@
  * The map presents a Location's actions as a sub-menu after click.
  */
 
-import type { LocalizedString } from './universe';
 import type { Condition } from './condition';
 import type { Effect } from './effect';
+import type { LocalizedString } from './universe';
 
 export interface Action {
   id: string;

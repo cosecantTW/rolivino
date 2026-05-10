@@ -3,13 +3,13 @@
  * Loaded once at universe init and treated as read-only by the engine.
  */
 
-import type { Event } from './event';
-import type { Character } from './character';
-import type { Location } from './location';
-import type { Action } from './action';
-import type { Item } from './item';
 import type { Achievement } from './achievement';
+import type { Action } from './action';
+import type { Character } from './character';
 import type { Ending } from './ending';
+import type { Event } from './event';
+import type { Item } from './item';
+import type { Location } from './location';
 import type { Shop } from './shop';
 
 export interface ContentLibrary {

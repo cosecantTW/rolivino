@@ -3,8 +3,8 @@
  * The engine handles purchase via the purchase_item Intent against the current location's shop.
  */
 
-import type { LocalizedString } from './universe';
 import type { Condition } from './condition';
+import type { LocalizedString } from './universe';
 
 /** A single sale entry within a Shop. */
 export interface ShopListing {
