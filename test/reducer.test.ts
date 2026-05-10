@@ -1,0 +1,549 @@
+import { describe, expect, test } from 'bun:test';
+import { makeFreshProgress, reduce, startNewRun } from '../src/engine/reducer';
+import type { Action } from '../src/types/action';
+import type { Character } from '../src/types/character';
+import type { ContentLibrary } from '../src/types/content';
+import type { Ending } from '../src/types/ending';
+import type { Event } from '../src/types/event';
+import type { ReducerContext, SessionState } from '../src/types/intent';
+import type { Item } from '../src/types/item';
+import type { Location } from '../src/types/location';
+import type { Universe } from '../src/types/universe';
+
+function makeUniverse(over: Partial<Universe> = {}): Universe {
+  return {
+    id: 'u',
+    name: 'U',
+    description: '',
+    schema_version: 1,
+    content_version: 1,
+    turn: {
+      unit_label: 'w',
+      total_turns: 3,
+      default_phase: { id: 'general', name: 'General' },
+      phase_markers: [],
+    },
+    personality_dimensions: [
+      { axis_id: 'social', pole_negative_label: 'I', pole_positive_label: 'E', initial_value: 0 },
+    ],
+    skill_types: [{ id: 'academic', label: 'A', initial_value: 0, max: 100 }],
+    reputation_circles: [],
+    resource_types: [
+      { id: 'time', label: 'T', per_turn_amount: 4, max: 4 },
+      { id: 'money', label: 'M', per_turn_amount: 0, max: 1000 },
+    ],
+    constants: { personality_resistance_along: 0.7, personality_resistance_against: 0.95 },
+    pre_run_setup_steps: [{ kind: 'select_protagonist' }, { kind: 'departure_confirmation' }],
+    starting_location_id: 'lib',
+    descriptors: { skill: [], relationship: [], reputation: [] },
+    themes: { default: { id: 'default', display_name: 'D', tokens: {} } },
+    ...over,
+  };
+}
+
+function makeProtagonist(): Character {
+  return {
+    id: 'hero',
+    display_name: 'Hero',
+    short_description: '',
+    is_protagonist: true,
+    portraits: { neutral: 'hero/neutral.png' },
+  };
+}
+
+function makeNpc(id: string): Character {
+  return {
+    id,
+    display_name: id,
+    short_description: '',
+    portraits: { neutral: `${id}/neutral.png` },
+  };
+}
+
+function makeLocation(id: string, action_ids: string[]): Location {
+  return {
+    id,
+    name: id,
+    position: { x: 0, y: 0 },
+    background_image: `${id}.png`,
+    available_action_ids: action_ids,
+  };
+}
+
+function makeAction(id: string, over: Partial<Action> = {}): Action {
+  return { id, label: id, ...over };
+}
+
+function makeEvent(over: Partial<Event> & { id: string }): Event {
+  return {
+    title: over.id,
+    trigger: { type: 'and', conditions: [] },
+    scenes: [],
+    ...over,
+  };
+}
+
+function makeContent(over: Partial<ContentLibrary> = {}): ContentLibrary {
+  const lib: ContentLibrary = {
+    events: new Map(),
+    characters: new Map(),
+    locations: new Map(),
+    actions: new Map(),
+    items: new Map(),
+    achievements: new Map(),
+    endings: new Map(),
+    shops: new Map(),
+  };
+  if (over.events) lib.events = over.events;
+  if (over.characters) lib.characters = over.characters;
+  if (over.locations) lib.locations = over.locations;
+  if (over.actions) lib.actions = over.actions;
+  if (over.items) lib.items = over.items;
+  if (over.achievements) lib.achievements = over.achievements;
+  if (over.endings) lib.endings = over.endings;
+  if (over.shops) lib.shops = over.shops;
+  return lib;
+}
+
+function ctxFor(content: ContentLibrary, universe = makeUniverse()): ReducerContext {
+  return {
+    universe,
+    content,
+    progress: makeFreshProgress(universe.id),
+    content_snapshot_hash: 'test_hash',
+  };
+}
+
+describe('main_menu', () => {
+  test('any intent fails with invalid_state_transition', () => {
+    const r = reduce(
+      { kind: 'main_menu' },
+      { kind: 'select_protagonist', protagonist_id: 'x' },
+      ctxFor(makeContent()),
+    );
+    expect(r.ok).toBe(false);
+    if (!r.ok) expect(r.error.code).toBe('invalid_state_transition');
+  });
+});
+
+describe('pre-run flow', () => {
+  test('select_protagonist + select_items + confirm_departure builds RunState', () => {
+    const characters = new Map<string, Character>();
+    characters.set('hero', makeProtagonist());
+    const locations = new Map<string, Location>();
+    locations.set('lib', makeLocation('lib', []));
+    const ctx = ctxFor(makeContent({ characters, locations }));
+
+    let session: SessionState = startNewRun();
+    let progress = ctx.progress;
+
+    const r1 = reduce(
+      session,
+      { kind: 'select_protagonist', protagonist_id: 'hero' },
+      { ...ctx, progress },
+    );
+    expect(r1.ok).toBe(true);
+    session = r1.session;
+    progress = r1.progress;
+
+    const r2 = reduce(session, { kind: 'select_items', item_ids: [] }, { ...ctx, progress });
+    expect(r2.ok).toBe(true);
+    session = r2.session;
+    progress = r2.progress;
+
+    const r3 = reduce(
+      session,
+      { kind: 'confirm_departure', initial_rng_seed: 12345 },
+      { ...ctx, progress },
+    );
+    expect(r3.ok).toBe(true);
+    expect(r3.session.kind).toBe('in_run');
+    if (r3.session.kind === 'in_run') {
+      expect(r3.session.run.active_protagonist_id).toBe('hero');
+      expect(r3.session.run.current_turn).toBe(1);
+      expect(r3.session.run.current_location_id).toBe('lib');
+      expect(r3.session.run.initial_rng_seed).toBe(12345);
+      expect(r3.session.run.rng_state).toBe(12345);
+      expect(r3.session.run.resources.time).toBe(4);
+    }
+  });
+
+  test('confirm_departure without protagonist fails', () => {
+    const ctx = ctxFor(makeContent());
+    const session: SessionState = startNewRun();
+    const r = reduce(session, { kind: 'confirm_departure', initial_rng_seed: 0 }, ctx);
+    expect(r.ok).toBe(false);
+    if (!r.ok) expect(r.error.code).toBe('invalid_state_transition');
+  });
+
+  test('abandon during pre_run returns to main_menu', () => {
+    const ctx = ctxFor(makeContent());
+    const session: SessionState = startNewRun();
+    const r = reduce(session, { kind: 'abandon_run' }, ctx);
+    expect(r.ok).toBe(true);
+    expect(r.session.kind).toBe('main_menu');
+  });
+});
+
+// Helpers for in-run tests
+function startedRun(over: Partial<{ universe: Universe; content: ContentLibrary }> = {}) {
+  const characters = new Map<string, Character>();
+  characters.set('hero', makeProtagonist());
+  characters.set('chen', makeNpc('chen'));
+  const locations = new Map<string, Location>();
+  locations.set('lib', makeLocation('lib', ['self_study', 'rest']));
+  locations.set('shop', makeLocation('shop', []));
+  const actions = new Map<string, Action>();
+  actions.set(
+    'self_study',
+    makeAction('self_study', {
+      resource_costs: { time: 1 },
+      effects: [
+        { kind: 'skill_add', skill_id: 'academic', amount: 5 },
+        { kind: 'personality_impact', axis_id: 'social', amount: -3 },
+      ],
+    }),
+  );
+  actions.set('rest', makeAction('rest', { resource_costs: { time: 1 } }));
+
+  const content = makeContent({
+    characters,
+    locations,
+    actions,
+    ...(over.content
+      ? {
+          events: over.content.events,
+          items: over.content.items,
+          shops: over.content.shops,
+          endings: over.content.endings,
+        }
+      : {}),
+  });
+  // merge over.content into the constructed library
+  if (over.content) {
+    over.content.events.forEach((v, k) => content.events.set(k, v));
+    over.content.items.forEach((v, k) => content.items.set(k, v));
+    over.content.shops.forEach((v, k) => content.shops.set(k, v));
+    over.content.endings.forEach((v, k) => content.endings.set(k, v));
+  }
+
+  const universe = over.universe ?? makeUniverse();
+  const ctx: ReducerContext = {
+    universe,
+    content,
+    progress: makeFreshProgress(universe.id),
+    content_snapshot_hash: 'test_hash',
+  };
+  let session: SessionState = startNewRun();
+  let progress = ctx.progress;
+  for (const intent of [
+    { kind: 'select_protagonist' as const, protagonist_id: 'hero' },
+    { kind: 'select_items' as const, item_ids: [] },
+    { kind: 'confirm_departure' as const, initial_rng_seed: 42 },
+  ]) {
+    const r = reduce(session, intent, { ...ctx, progress });
+    if (!r.ok) throw new Error(`startedRun setup failed: ${JSON.stringify(r.error)}`);
+    session = r.session;
+    progress = r.progress;
+  }
+  return { session, progress, ctx };
+}
+
+describe('execute_action', () => {
+  test('applies effects + costs + log entry', () => {
+    const { session, progress, ctx } = startedRun();
+    const r = reduce(
+      session,
+      { kind: 'execute_action', action_id: 'self_study', location_id: 'lib' },
+      { ...ctx, progress },
+    );
+    expect(r.ok).toBe(true);
+    if (r.ok && r.session.kind === 'in_run') {
+      const run = r.session.run;
+      expect(run.skills.academic).toBe(5);
+      expect(run.personality_vector.social).toBe(-3);
+      expect(run.resources.time).toBe(3);
+      expect(run.action_log).toHaveLength(1);
+      expect(run.last_action_id).toBe('self_study');
+    }
+  });
+
+  test('rejects insufficient resource', () => {
+    const { session, progress, ctx } = startedRun();
+    // Drain time first
+    const drained = (() => {
+      let s = session;
+      let p = progress;
+      for (let i = 0; i < 4; i++) {
+        const r = reduce(
+          s,
+          { kind: 'execute_action', action_id: 'rest', location_id: 'lib' },
+          { ...ctx, progress: p },
+        );
+        if (!r.ok) throw new Error('drain failed');
+        s = r.session;
+        p = r.progress;
+      }
+      return { s, p };
+    })();
+    const r = reduce(
+      drained.s,
+      { kind: 'execute_action', action_id: 'self_study', location_id: 'lib' },
+      { ...ctx, progress: drained.p },
+    );
+    expect(r.ok).toBe(false);
+    if (!r.ok) expect(r.error.code).toBe('resource_insufficient');
+  });
+
+  test('rejects action not at location', () => {
+    const { session, progress, ctx } = startedRun();
+    const r = reduce(
+      session,
+      { kind: 'execute_action', action_id: 'self_study', location_id: 'shop' },
+      { ...ctx, progress },
+    );
+    expect(r.ok).toBe(false);
+    if (!r.ok) expect(r.error.code).toBe('invalid_intent');
+  });
+});
+
+describe('event firing + select_choice', () => {
+  test('natural event with probability 1 fires after action; choice resolves', () => {
+    const events = new Map<string, Event>();
+    events.set(
+      'ev_meet',
+      makeEvent({
+        id: 'ev_meet',
+        trigger: { type: 'last_action_was', action_id: 'self_study' },
+        probability: 1,
+        once_per_run: true,
+        choices: [
+          {
+            id: 'ch_say_hi',
+            text: 'Say hi',
+            effects: [{ kind: 'relationship_add', character_id: 'chen', amount: 10 }],
+          },
+        ],
+      }),
+    );
+
+    const content = makeContent();
+    events.forEach((v, k) => content.events.set(k, v));
+
+    const characters = new Map<string, Character>();
+    characters.set('hero', makeProtagonist());
+    characters.set('chen', makeNpc('chen'));
+    characters.forEach((v, k) => content.characters.set(k, v));
+
+    const locations = new Map<string, Location>();
+    locations.set('lib', makeLocation('lib', ['self_study']));
+    locations.forEach((v, k) => content.locations.set(k, v));
+
+    const actions = new Map<string, Action>();
+    actions.set('self_study', makeAction('self_study', { resource_costs: { time: 1 } }));
+    actions.forEach((v, k) => content.actions.set(k, v));
+
+    const universe = makeUniverse();
+    const ctx: ReducerContext = {
+      universe,
+      content,
+      progress: makeFreshProgress(universe.id),
+      content_snapshot_hash: 'h',
+    };
+
+    let session: SessionState = startNewRun();
+    let progress = ctx.progress;
+    for (const intent of [
+      { kind: 'select_protagonist' as const, protagonist_id: 'hero' },
+      { kind: 'select_items' as const, item_ids: [] },
+      { kind: 'confirm_departure' as const, initial_rng_seed: 1 },
+    ]) {
+      const r = reduce(session, intent, { ...ctx, progress });
+      if (!r.ok) throw new Error('setup failed');
+      session = r.session;
+      progress = r.progress;
+    }
+
+    const afterAction = reduce(
+      session,
+      { kind: 'execute_action', action_id: 'self_study', location_id: 'lib' },
+      { ...ctx, progress },
+    );
+    expect(afterAction.ok).toBe(true);
+    if (afterAction.ok && afterAction.session.kind === 'in_run') {
+      expect(afterAction.session.run.ongoing_event?.event_id).toBe('ev_meet');
+    }
+
+    // Resolve choice
+    const afterChoice = reduce(
+      afterAction.session,
+      { kind: 'select_choice', event_id: 'ev_meet', choice_id: 'ch_say_hi' },
+      { ...ctx, progress: afterAction.progress },
+    );
+    expect(afterChoice.ok).toBe(true);
+    if (afterChoice.ok && afterChoice.session.kind === 'in_run') {
+      expect(afterChoice.session.run.ongoing_event).toBeUndefined();
+      expect(afterChoice.session.run.relationships.chen).toBe(10);
+      expect(afterChoice.session.run.event_log[0]?.choice_id).toBe('ch_say_hi');
+    }
+  });
+});
+
+describe('end_turn + run-end', () => {
+  test('end_turn advances; last turn end -> run_ended', () => {
+    const endings = new Map<string, Ending>();
+    endings.set('ending_default', {
+      id: 'ending_default',
+      name: 'Default',
+      description: '',
+      trigger: { type: 'and', conditions: [] },
+      priority: -1000,
+    });
+    const content = makeContent();
+    endings.forEach((v, k) => content.endings.set(k, v));
+
+    const characters = new Map<string, Character>();
+    characters.set('hero', makeProtagonist());
+    characters.forEach((v, k) => content.characters.set(k, v));
+
+    const locations = new Map<string, Location>();
+    locations.set('lib', makeLocation('lib', []));
+    locations.forEach((v, k) => content.locations.set(k, v));
+
+    const universe = makeUniverse({
+      turn: {
+        unit_label: 'w',
+        total_turns: 3,
+        default_phase: { id: 'g', name: 'G' },
+        phase_markers: [],
+      },
+    });
+    const ctx: ReducerContext = {
+      universe,
+      content,
+      progress: makeFreshProgress(universe.id),
+      content_snapshot_hash: 'h',
+    };
+
+    let session: SessionState = startNewRun();
+    let progress = ctx.progress;
+    for (const intent of [
+      { kind: 'select_protagonist' as const, protagonist_id: 'hero' },
+      { kind: 'select_items' as const, item_ids: [] },
+      { kind: 'confirm_departure' as const, initial_rng_seed: 1 },
+    ]) {
+      const r = reduce(session, intent, { ...ctx, progress });
+      if (!r.ok) throw new Error('setup');
+      session = r.session;
+      progress = r.progress;
+    }
+
+    // Turn 1 -> 2
+    let r = reduce(session, { kind: 'end_turn' }, { ...ctx, progress });
+    expect(r.ok && r.session.kind === 'in_run').toBe(true);
+    if (r.ok && r.session.kind === 'in_run') {
+      expect(r.session.run.current_turn).toBe(2);
+      session = r.session;
+      progress = r.progress;
+    }
+
+    // Turn 2 -> 3
+    r = reduce(session, { kind: 'end_turn' }, { ...ctx, progress });
+    if (r.ok && r.session.kind === 'in_run') {
+      expect(r.session.run.current_turn).toBe(3);
+      session = r.session;
+      progress = r.progress;
+    }
+
+    // Turn 3 -> run_ended
+    r = reduce(session, { kind: 'end_turn' }, { ...ctx, progress });
+    expect(r.ok).toBe(true);
+    if (r.ok) {
+      expect(r.session.kind).toBe('run_ended');
+      if (r.session.kind === 'run_ended') {
+        expect(r.session.ending_id).toBe('ending_default');
+        expect(r.progress.unlocked_endings).toContain('ending_default');
+        expect(r.progress.run_history).toHaveLength(1);
+        expect(r.progress.run_history[0]?.ending_id).toBe('ending_default');
+      }
+    }
+  });
+});
+
+describe('replay determinism', () => {
+  test('same intents + same seed = byte-equal final state', () => {
+    const events = new Map<string, Event>();
+    events.set(
+      'ev_random',
+      makeEvent({
+        id: 'ev_random',
+        trigger: { type: 'and', conditions: [] },
+        probability: 0.5,
+      }),
+    );
+    const endings = new Map<string, Ending>();
+    endings.set('end_default', {
+      id: 'end_default',
+      name: 'D',
+      description: '',
+      trigger: { type: 'and', conditions: [] },
+      priority: 0,
+    });
+
+    const characters = new Map<string, Character>();
+    characters.set('hero', makeProtagonist());
+    const locations = new Map<string, Location>();
+    locations.set('lib', makeLocation('lib', ['rest']));
+    const actions = new Map<string, Action>();
+    actions.set('rest', makeAction('rest', { resource_costs: { time: 1 } }));
+
+    const content = makeContent();
+    events.forEach((v, k) => content.events.set(k, v));
+    endings.forEach((v, k) => content.endings.set(k, v));
+    characters.forEach((v, k) => content.characters.set(k, v));
+    locations.forEach((v, k) => content.locations.set(k, v));
+    actions.forEach((v, k) => content.actions.set(k, v));
+
+    const universe = makeUniverse({
+      turn: {
+        unit_label: 'w',
+        total_turns: 2,
+        default_phase: { id: 'g', name: 'G' },
+        phase_markers: [],
+      },
+    });
+
+    const intents = [
+      { kind: 'select_protagonist' as const, protagonist_id: 'hero' },
+      { kind: 'select_items' as const, item_ids: [] },
+      { kind: 'confirm_departure' as const, initial_rng_seed: 999 },
+      { kind: 'execute_action' as const, action_id: 'rest', location_id: 'lib' },
+      { kind: 'end_turn' as const },
+      { kind: 'execute_action' as const, action_id: 'rest', location_id: 'lib' },
+      { kind: 'end_turn' as const },
+    ];
+
+    function run() {
+      const ctx: ReducerContext = {
+        universe,
+        content,
+        progress: makeFreshProgress(universe.id),
+        content_snapshot_hash: 'h',
+      };
+      let session: SessionState = startNewRun();
+      let progress = ctx.progress;
+      for (const intent of intents) {
+        const r = reduce(session, intent, { ...ctx, progress });
+        if (!r.ok) throw new Error(JSON.stringify(r.error));
+        session = r.session;
+        progress = r.progress;
+      }
+      return { session, progress };
+    }
+
+    const a = run();
+    const b = run();
+    expect(JSON.stringify(a.session)).toBe(JSON.stringify(b.session));
+    expect(JSON.stringify(a.progress)).toBe(JSON.stringify(b.progress));
+  });
+});

@@ -15,7 +15,7 @@ export type Intent =
   | { kind: 'select_protagonist'; protagonist_id: string }
   | { kind: 'select_discrete_option'; step_id: string; option_id: string }
   | { kind: 'select_items'; item_ids: string[] }
-  | { kind: 'confirm_departure' }
+  | { kind: 'confirm_departure'; initial_rng_seed: number }
   | {
       kind: 'execute_action';
       action_id: string;
@@ -53,11 +53,34 @@ export type SessionState =
       intent_log: Intent[];
     };
 
-/** Read-only context passed to every reducer call. */
+/** Read-only context passed to every reducer call. Custom registries are typed in src/engine/types.ts. */
 export interface ReducerContext {
   universe: Universe;
   content: ContentLibrary;
   progress: PlayerProgress;
+  /** SHA-256 hash of canonical ContentLibrary; harness computes once at content load. */
+  content_snapshot_hash: string;
+  /** Optional registries for content-defined custom predicates / effects / score formulas. */
+  customPredicates?: Record<
+    string,
+    (
+      state: RunState,
+      progress: PlayerProgress,
+      args: Record<string, unknown> | undefined,
+    ) => boolean
+  >;
+  customEffects?: Record<
+    string,
+    (
+      state: RunState,
+      progress: PlayerProgress,
+      args: Record<string, unknown> | undefined,
+    ) => { state: RunState; progress: PlayerProgress }
+  >;
+  customScoreHandlers?: Record<
+    string,
+    (state: RunState, progress: PlayerProgress, args: Record<string, unknown> | undefined) => number
+  >;
 }
 
 /** Typed engine errors. State is unchanged when an intent fails; error tells the caller why. */
