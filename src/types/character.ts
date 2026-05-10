@@ -36,6 +36,8 @@ export interface Character {
 
   /** Portrait variants. Map of portrait_state -> image asset path. Must include 'neutral'. */
   portraits: Record<string, string>;
+  /** Accessibility alt text per portrait_state for TTS / screen readers. Optional but recommended. */
+  portrait_alts?: Record<string, LocalizedString>;
 
   /** When/where this character is available for interaction. */
   availability?: Condition;

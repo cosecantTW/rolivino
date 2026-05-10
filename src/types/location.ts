@@ -16,6 +16,8 @@ export interface Location {
 
   /** Default background image asset path (used when no scene background_override). */
   background_image: string;
+  /** Accessibility alt text for background_image (TTS / screen readers). */
+  background_alt?: LocalizedString;
 
   /** Tags for filtering ('indoor' / 'outdoor' / 'academic' / 'social' / 'shop'). */
   tags?: string[];

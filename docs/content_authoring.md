@@ -280,6 +280,67 @@ max_occurrences_per_run: 設定 cap
 
 ---
 
+## Event = Storylet（rolivino 的命名選擇）
+
+VN + roguelike 結合的學術 / 業界術語常稱「**storylet**」（Failbetter《Fallen London》發明、《Wildermyth》延伸的 modular narrative unit）。**rolivino 的 `Event` 就是 storylet**——只是叫不同名字。
+
+對應關係：
+
+| Storylet 概念 | rolivino 對應 |
+|---|---|
+| Prerequisites（前置條件） | `Event.trigger: Condition` |
+| Guard clauses（守衛條件） | `Event.trigger` 含 `flag_not_set` / `event_seen_this_run` 等 |
+| Repetition control | `once_per_run` / `once_per_save` / `max_occurrences_per_run` |
+| Storylet organization | `arc_id` / `sequence_index` / `tags` |
+| Causality update | `effects` / `outcomes` / flag mutations |
+| Pearl（劇情）/ String（系統迴圈）| Event = pearl；map+actions+turn loop = string |
+| Dynamic casting（角色綁定） | v1 hard-code `character_id`；v1.5 加 `cast_roles` ADR |
+
+### 弱 Storylet 的 lint warnings
+
+Content lint 應 warn 以下 anti-pattern：
+
+- **Random event 缺情境條件**：probability < 1 但 trigger 沒 location / phase 約束 → warn
+- **trigger 太弱**：trigger 只有 `turn_in_range`、無其他 prerequisite → warn（事件太通用、會頻繁觸發）
+- **Once-per-run 缺元資料**：once_per_run=true 但無 arc_id / tags → warn（孤兒事件難管理）
+- **Route event 缺 guard**：Arc 內的 events 缺 `flag_not_set` 或 `event_seen_this_run` → warn（會無限重複）
+
+### 設計指引
+
+寫一個新 event 時的 self-check：
+
+1. **Trigger 是否同時含「what scenario」+「state guard」？**（如：`at_location` + `flag_not_set`）
+2. **是否屬於某個 arc？** 若是，標 `arc_id` 並考慮 `sequence_index`
+3. **Repetition 控制了嗎？** 故事性 event 必有 `once_per_run`；filler 必有 `max_occurrences_per_run`
+
+---
+
+## Pre-action Randomness（Setting 用、Pre-act）
+
+VN + Roguelike 設計準則：**隨機性應該設置 context（玩家做選擇之前），而不是 punishing post-choice 隱藏 RNG**。
+
+### 好的隨機（pre-action）
+
+- 隨機 daily rumor 出現（玩家還沒選地點）→ 玩家**看到**之後再決定走哪
+- 當天可用的 companion 變化（玩家還沒選 action）→ 玩家**看到**清單再選
+- Turn-start 隨機 weather modifier（影響資源 / 個性 trigger）→ 玩家**看到**之後決定怎麼利用
+- Random natural event 在 action 後觸發（pre-choice random，不是 hidden post-choice 判定）
+
+### 不好的隨機（post-action hidden）
+
+- 玩家選「告白」→ 隱藏 RNG 決定成功 / 失敗 → 玩家無法策略
+- 玩家花 expensive resource 做某 action → 隱藏 roll 把 effect 砍半 → 純挫折
+- 玩家做某 choice → 隱藏 weighted choice 跳轉 → 看不到因果
+
+### 含意
+
+- **Event probability 是 pre-action**（natural scan 在 action 之後 / before next 玩家輸入）— OK
+- **Choice.requires** 過了就過了，**不**該再有「但 30% 機率失敗」的隱藏判定
+- **Effects** 數值是固定的；不該寫成「relationship +10 ± 5」這種隨機
+- 若需要不確定性，**前置展示**：用一個 forced/random event 揭示「今天霧很大」（modifier 顯示）→ 玩家後續決策有 informed feedback
+
+---
+
 ## 為什麼引擎不提供 first-class「Intel」型別
 
 歷史上引擎曾考慮把跨 run 玩家知識做成 first-class `Intel` content type — 玩家在 codex 看條目、帶進 run 後解鎖事件 / 場景。**這個設計被否決。**

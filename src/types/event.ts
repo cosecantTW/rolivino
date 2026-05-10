@@ -17,6 +17,10 @@ export interface Scene {
   portrait_state?: string;
   /** Override the location's default background image for this scene. */
   background_override?: string;
+  /** Accessibility alt text for the speaker portrait variant (TTS / screen readers). */
+  portrait_alt?: LocalizedString;
+  /** Accessibility alt text for background_override (TTS / screen readers). */
+  background_alt?: LocalizedString;
 }
 
 /** A player-selectable option within an event. */
