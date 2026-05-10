@@ -403,6 +403,146 @@ Runtime 只看 trigger / effects，不在乎 arc 結構。原因：保持引擎�
 
 ---
 
+## item_in_loadout — 嚴格使用規則
+
+`Condition.item_in_loadout` 檢查玩家在 pre-run 是否帶了某 item。**強大但容易導致作業感**——以下規則由 lint 強制：
+
+| Condition 用在 | `item_in_loadout` 是否允許 |
+|---|---|
+| `Event.trigger` | ✅ 允許，**但**同 arc_id 內必須有 alternative event 覆蓋 no-loadout 情境（lint 檢查） |
+| `Choice.requires` | ✅ 允許，**但**同 event 內必須有 non-loadout-gated alternative choice |
+| `Action.availability` | ❌ 禁止（actions 是玩家主動，loadout-gating active = 作業感） |
+| `Achievement.unlock_conditions` | ❌ 禁止（achievement 應該靠 in-run 努力，不是帶東西進來） |
+| `Ending.trigger` | ❌ 禁止（同上邏輯） |
+| `Location.discoverability` | ❌ 禁止（location-gating active = 作業感） |
+
+`item_in_inventory`（Category B/C）任意 context 都允許（in-run 取得，沒作業感問題）。
+
+### 正面範例（OK）
+
+```jsonc
+// NPC 對白變體（dialog dressing only）
+{
+  "id": "ev_100_chen_01_meet_with_charm",
+  "arc_id": "chen_friendship",
+  "trigger": {
+    "type": "and",
+    "conditions": [
+      { "type": "at_location", "location_id": "library" },
+      { "type": "item_in_loadout", "item_id": "item_lucky_charm" }
+    ]
+  },
+  "scenes": [{ "speaker": "char_senior_chen", "text": "我看你今天帶了那個吊飾。" }]
+}
+{
+  "id": "ev_100_chen_01_meet_default",
+  "arc_id": "chen_friendship",
+  "trigger": {
+    "type": "and",
+    "conditions": [
+      { "type": "at_location", "location_id": "library" },
+      { "type": "not", "condition": { "type": "item_in_loadout", "item_id": "item_lucky_charm" } }
+    ]
+  },
+  "scenes": [{ "speaker": "char_senior_chen", "text": "嘿學弟。" }]
+}
+```
+
+兩個 events 同 arc，覆蓋 with/without loadout 兩個分支 → lint pass。
+
+### 反面範例（不行）
+
+```jsonc
+// ❌ 沒有 alternative — 沒帶 charm 玩家完全看不到此事件
+{
+  "id": "ev_100_chen_01_secret",
+  "trigger": { "type": "item_in_loadout", "item_id": "item_lucky_charm" },
+  "scenes": [...]
+}
+```
+
+---
+
+## Shop 設計規則
+
+`Shop.listings` 中允許的 item 類型受 v1 規則限制：
+
+1. **Shops 只賣 passive + consumable items**（loadout 不能進 listings）
+2. **Loadout library 解鎖只能透過 achievement.rewards 的 unlock_item effect** — shop 買不到任何 loadout
+3. **Unique passive item**（item.unique=true）已在 inventory 時嘗試購買 → ReducerResult.error `invalid_intent` reason `already_have_unique_item`
+4. **Consumable** 購買累加 in_run_inventory 的 quantity
+5. **Price 解析順序**：`ShopListing.price` > `Item.default_price`；兩者皆無 → content lint error
+
+### 範例
+
+```jsonc
+// content/shops/convenience_store.json
+{
+  "id": "shop_convenience_store",
+  "name": "便利商店",
+  "listings": [
+    { "item_id": "item_energy_drink", "price": { "resource_id": "money", "amount": 50 } },
+    { "item_id": "item_textbook",      "price": { "resource_id": "money", "amount": 300 } }
+  ]
+}
+
+// content/locations/main_gate.json
+{
+  "id": "main_gate",
+  "name": "校門口",
+  "tags": ["outdoor"],
+  "available_action_ids": ["enter_shop"],
+  "shop_id": "shop_convenience_store"
+}
+```
+
+---
+
+## Event ID 命名 convention
+
+Event id 字典序 = forced scan + natural scan 的觸發順序。**改 id = 改 runtime 行為**。建議命名空間：
+
+| Prefix | 用途 |
+|---|---|
+| `ev_000_<name>` | 全局 ritual events（orientation / midterm / finals / anniversary 等） |
+| `ev_100_<arc>_<n>_<name>` | Arc / route events（如 `ev_100_chen_01_meet`） |
+| `ev_500_<location>_<name>` | Location-bound natural events |
+| `ev_900_random_<name>` | Random / filler events |
+| `ev_999_<name>` | True-end gate events |
+
+### 為什麼這樣分
+
+- 數字 prefix 確保 forced scan 先 fire 全局 ritual（ev_000_*）→ 再 fire arc events（ev_100_*）→ ⋯
+- 數字保留中間段（ev_200_/300_/400_）給未來插入新類別不用大幅 rename
+- Arc 內 sequence_index 仍然是建議順序（runtime 不讀），但 prefix 數字確保正確的 turn-start scan 順序
+
+### Lint 規則
+
+- Event id 不符 prefix pattern → warn
+- 同前綴 + 同 arc_id 缺 sequence_index → warn
+- ID rename 是 breaking change — 需要 schema_version bump
+
+---
+
+## Companion effects 用法限制
+
+`relationship_add_companions` / `relationship_set_companions` 從 `RunState.current_action_companion_ids` 取目標：
+
+- ✅ 用在 **Action.effects**：套到當下選的 companion(s)
+- ✅ 用在 **Event.outcomes** 後續同 turn 觸發的事件：current_action_companion_ids 還在，套到該 action 的 companions
+- ✅ 用在 **Choice.effects** 同上
+- ❌ 用在 **forced events** at turn-start：current_action_companion_ids 已 reset = [], 套了等於 no-op（lint warn）
+- ⚠️ 用在 **queued events**：fire 時 current_action_companion_ids 仍是該 turn 最後一次 action 的 companions（合理）；queue 跨 turn 則為 no-op
+
+### Lint 規則
+
+- `_companions` effect 用在 forced events（forced=true）→ warn（沒 companion context）
+- `_companions` effect 用在 turn-start scan 觸發的 events → warn
+
+如果想表達「對某個特定角色 +N」而非 companion，用 `relationship_add` (具名) 不要用 `_companions`。
+
+---
+
 ## Custom Handler Governance
 
 `Condition.custom` / `Effect.custom` / `ScoreFormula.custom` 是引擎的 escape hatch — 內容創作者能透過它表達引擎不直接支援的邏輯。**強大但危險**。

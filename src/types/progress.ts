@@ -23,6 +23,8 @@ export interface RunHistoryEntry {
   loadout_item_ids: string[];
   /** SHA-256 hash of ContentLibrary that this run was played against; replay aborts if hash mismatches current content. */
   content_snapshot_hash: string;
+  /** Initial Mulberry32 seed at run start. Required for byte-equal replay. */
+  initial_rng_seed: number;
   /** Full intent log for this run; enables exact replay of any past run. */
   intent_log: Intent[];
   /** Cached key choice summaries derived from intent_log + content for fast Journal display. */

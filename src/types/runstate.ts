@@ -58,6 +58,9 @@ export interface RunState {
   /** Last action executed this turn (cleared at turn start). */
   last_action_id?: string;
 
+  /** Companion ids selected for the most recent execute_action this turn. Cleared at turn start. Resolves _companions effects. */
+  current_action_companion_ids?: string[];
+
   /** Set when an event is mid-playback awaiting select_choice. Cleared once choice resolves. */
   ongoing_event?: { event_id: string };
 
@@ -101,6 +104,8 @@ export interface RunState {
   /** Per-turn ordered log of executed actions. Used for run-end summary and replay. */
   action_log: ActionLogEntry[];
 
-  /** Mulberry32 RNG seed state. Mutated deterministically on each random roll. */
+  /** Initial Mulberry32 seed at run start. Replay reconstructs from this; never mutated. */
+  initial_rng_seed: number;
+  /** Mulberry32 RNG state. Mutated deterministically on each random roll. */
   rng_state: number;
 }

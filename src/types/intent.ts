@@ -62,9 +62,25 @@ export interface ReducerContext {
   progress: PlayerProgress;
 }
 
+/** Typed engine errors. State is unchanged when an intent fails; error tells the caller why. */
+export type EngineError =
+  | { code: 'invalid_intent'; reason: string }
+  | { code: 'invalid_state_transition'; reason: string }
+  | { code: 'condition_failed'; condition_path: string }
+  | { code: 'resource_insufficient'; resource_id: string; required: number; have: number }
+  | { code: 'content_not_found'; ref_type: string; id: string }
+  | { code: 'content_validation_failed'; details: unknown }
+  | { code: 'content_snapshot_mismatch'; expected: string; got: string }
+  | { code: 'max_per_turn_exceeded'; action_id: string };
+
+/** Reducer return value. State and progress unchanged when ok=false. */
+export type ReducerResult =
+  | { ok: true; session: SessionState; progress: PlayerProgress }
+  | { ok: false; error: EngineError; session: SessionState; progress: PlayerProgress };
+
 /** Reducer signature. Pure function: same inputs -> same outputs, no side effects. */
 export type Reducer = (
   session: SessionState,
   intent: Intent,
   ctx: ReducerContext
-) => { session: SessionState; progress: PlayerProgress };
+) => ReducerResult;

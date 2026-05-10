@@ -97,7 +97,10 @@ export interface Universe {
 
   turn: {
     unit_label: LocalizedString;
+    /** Hard cap; serves as ceiling when end_condition is set. */
     total_turns: number;
+    /** Optional early run-end predicate; engine evaluates at end_turn. Used by agent universes for variable-length runs. */
+    end_condition?: import('./condition').Condition;
     /** Phase used for any turn not covered by a phase_marker. */
     default_phase: { id: string; name: LocalizedString };
     /** Sparse markers; need not cover every turn. */

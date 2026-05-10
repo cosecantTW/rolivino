@@ -138,6 +138,7 @@ PreRunEffect 是 Effect 的子集，限制為 mutation 不依賴 in-run state �
 1. (Turn > 1) Increment current_turn
 2. Reset turn-scoped state:
    - last_action_id = undefined
+   - current_action_companion_ids = undefined
    - per-action max_per_turn 計數器歸零
    - 移除所有 expires_at_turn_end < current_turn 的 resource_modifiers
 3. Refresh resources（每個 ResourceType）：
@@ -148,19 +149,24 @@ PreRunEffect 是 Effect 的子集，限制為 mutation 不依賴 in-run state �
    current_phase_id = lookup(current_turn, universe.turn.phase_markers)
                      ?? universe.turn.default_phase.id
 5. Drain pending_event_queue（FIFO，每個 event 無條件 fire）
-6. Forced events scan：
+6. Forced events scan（**abandon-on-pause** 規則）：
    candidates = events filter forced=true AND trigger pass 
                 AND not (once_per_run AND already fired)
                 AND not (event_occurrence_counts[id] >= max_occurrences)
    sort by event id 字典序
-   fire each in order; state 套用後再 fire 下一個
+   for each event in order:
+     fire it（state 套用後再 fire 下一個）
+     IF event 含 choices:
+       set ongoing_event = { event_id }
+       **abandon 整個 forced scan**（剩餘 candidates 不 fire）
+       RETURN（等下個 select_choice intent）
+   注：abandon 後玩家 resolve choice → 進入 after-action 流程（drain queue + ≤1 natural scan），
+   不再回原 forced scan。剩餘 forced events 等下個 turn-start 才會被 fire。
 7. Natural events scan（turn-start 變體）：
    candidates = events filter forced=false AND trigger pass + RNG roll < probability ...
    sort by event id 字典序
    fire **at most 1** event
-8. 若 step 5/6/7 fire 的 event 含 choices：
-   set ongoing_event = { event_id }
-   RETURN（等下個 select_choice intent）
+   若 fire 的 event 含 choices：set ongoing_event, RETURN
 ```
 
 ---
@@ -180,10 +186,13 @@ PreRunEffect 是 Effect 的子集，限制為 mutation 不依賴 in-run state �
 2. Apply action:
    - current_location_id = intent.location_id
    - last_action_id = intent.action_id
+   - **current_action_companion_ids = intent.companion_character_ids ?? []**
    - 增加 action 此 turn 的計數
    - action_log.push({ turn, location_id, action_id, companion_character_ids })
    - Apply resource_costs（每個 resource_id 扣對應 amount，clamp 0）
    - Apply action.effects 依陣列順序（reducer fold）
+     - `_companions` effects 套到 `current_action_companion_ids` 中所有角色
+     - 0 個 companions = no-op；多個 = 全套用
 
 3. Achievement evaluation:
    - 對每個 achievement NOT IN PlayerProgress.unlocked_achievements:
@@ -206,8 +215,10 @@ PreRunEffect 是 Effect 的子集，限制為 mutation 不依賴 in-run state �
    RETURN
 
 7. 若無 event fire 或 fire 過的 event 已完成（無 choices）:
-   檢查 time_slots > 0 → 回 player view（map）
-   若 time_slots == 0 → UI 提示「結束本回合」（玩家須主動 end_turn）
+   回 player view（map）— 引擎不檢查特定資源
+   玩家自由再做 actions，受 action.availability + resource_costs + max_per_turn 自然限制
+   要結束本回合一律靠玩家主動 派出 end_turn Intent
+   UI 可依資源狀態提示玩家「結束本回合」（純 UI 行為，不在引擎合約裡）
 ```
 
 ---
@@ -249,6 +260,12 @@ PreRunEffect 是 Effect 的子集，限制為 mutation 不依賴 in-run state �
 ## end_turn 處理
 
 ```
+1. 評估 universe.turn.end_condition (若設定):
+   if end_condition && evaluate(end_condition, run, progress):
+     → run-end resolution（早於 total_turns）
+
+2. 否則檢查 turn count:
+
 若 current_turn < total_turns:
   1. 顯示 turn-end 結算 UI（前端 render；engine 把 deferred_notifications 給 UI）
   2. UI 確認後（隱式繼續）：
@@ -329,9 +346,12 @@ PreRunEffect 是 Effect 的子集，限制為 mutation 不依賴 in-run state �
   - `expires_at_turn_end` 未設 → 全 run
   - `expires_at_turn_end` 設了 → 直到該 turn 結束（next turn-start step 2 移除）
 - Item 帶來的 modifier：
-  - Loadout item（kind='loadout'）的 effects 在 confirm_departure 時套，duration='this_run'
-  - Passive item（kind='passive'）只要 in_run_inventory 中存在 + activation_conditions 通過 → modifier active
-  - Consumable item（kind='consumable'）只在 use_item Intent 時觸發、不持續
+  - **Loadout item**（kind='loadout'）的 effects 在 confirm_departure 時 reducer fold 套用，duration='this_run'
+  - **Passive item**（kind='passive'）effects 是 **derived 不是 mutated**：
+    - 引擎不 apply passive effects 進 reducer
+    - 引擎查詢 effective max / per_turn 時 sum 進 base + 一般 modifiers + 所有 passive items 的 PassiveEffect（filter by activation_conditions）
+    - PassiveEffect 限定為 `resource_max_modifier` / `resource_per_turn_modifier`（不允許 skill_add / personality_impact 等 mutation 型 effects）
+  - **Consumable item**（kind='consumable'）只在 use_item Intent 時觸發、不持續
 
 ---
 
@@ -362,7 +382,9 @@ PreRunEffect 是 Effect 的子集，限制為 mutation 不依賴 in-run state �
 - Loader 載入 autosave SessionState（kind='in_run'）時:
   - 比對 `RunState.content_snapshot_hash` 與當前 ContentLibrary hash
   - 不一致 → **拒絕載入**
-  - UI 提示「此存檔屬於舊版內容，必須完成或捨棄」
-  - 玩家選 abandon → SessionState 清除、PlayerProgress 保留
+  - UI 顯示「此存檔屬於舊版本內容，無法繼續」
+  - 提供唯一選項：「結束此 run（保留已解鎖成就 / item / endings）」
+  - 玩家確認後 → SessionState 清除、PlayerProgress 保留 → 主選單
 
-不嘗試 mid-run migration（風險過高、定義過複雜）。
+v1 不支援 mid-run migration（拒絕載入 + abandon 是唯一路徑）。
+v1.5+ 可加「retain old content snapshot 讓 run 跑完」當補救路徑、不在 v1 範圍。
