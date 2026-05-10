@@ -52,6 +52,9 @@ export interface PlayerProgress {
   /** All endings ever resolved. */
   unlocked_endings: string[];
 
+  /** Cache of event ids ever fired across all runs. Updated at run-end from current run's event_log. */
+  events_seen_ever: string[];
+
   /** Protagonist ids the player has tried at least once. */
   tried_protagonist_ids: string[];
 
