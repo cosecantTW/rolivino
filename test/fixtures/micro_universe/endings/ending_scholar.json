@@ -1,0 +1,14 @@
+{
+  "id": "ending_scholar",
+  "name": "The Studious One",
+  "description": "Your nose stayed in the books. The library felt like home.",
+  "trigger": {
+    "type": "skill_in_range",
+    "skill_id": "study",
+    "min": 20
+  },
+  "priority": 100,
+  "score_formula": {
+    "skills": { "study": 1 }
+  }
+}

@@ -1,0 +1,7 @@
+{
+  "id": "ending_default",
+  "name": "An Ordinary Three Days",
+  "description": "Nothing special happened. Yet you have changed.",
+  "trigger": { "type": "and", "conditions": [] },
+  "priority": -1000
+}

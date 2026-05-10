@@ -1,0 +1,8 @@
+{
+  "id": "ev_finale_reflection",
+  "title": "Final reflection",
+  "trigger": { "type": "phase", "phase_id": "finale" },
+  "forced": true,
+  "once_per_run": true,
+  "scenes": [{ "speaker": "narrator", "text": "Three days have passed. You take a long breath." }]
+}

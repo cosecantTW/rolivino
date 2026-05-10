@@ -1,0 +1,59 @@
+{
+  "id": "micro",
+  "name": "Micro Universe",
+  "description": "3-turn engine validation universe",
+  "schema_version": 1,
+  "content_version": 1,
+  "turn": {
+    "unit_label": "day",
+    "total_turns": 3,
+    "default_phase": { "id": "general", "name": "General" },
+    "phase_markers": [{ "id": "finale", "name": "Finale", "from": 3, "to": 3 }]
+  },
+  "personality_dimensions": [
+    {
+      "axis_id": "social",
+      "pole_negative_label": "Quiet",
+      "pole_positive_label": "Outgoing",
+      "initial_value": 0
+    },
+    {
+      "axis_id": "ambition",
+      "pole_negative_label": "Calm",
+      "pole_positive_label": "Driven",
+      "initial_value": 0
+    }
+  ],
+  "skill_types": [{ "id": "study", "label": "Study", "initial_value": 0, "max": 100 }],
+  "reputation_circles": [{ "id": "peers", "name": "Peers" }],
+  "resource_types": [
+    { "id": "time", "label": "Time", "per_turn_amount": 3, "max": 3 },
+    { "id": "money", "label": "Coin", "per_turn_amount": 0, "max": 999 }
+  ],
+  "constants": {
+    "personality_resistance_along": 0.7,
+    "personality_resistance_against": 0.95
+  },
+  "pre_run_setup_steps": [
+    { "kind": "select_protagonist" },
+    { "kind": "select_items", "max_slots": 1 },
+    { "kind": "departure_confirmation" }
+  ],
+  "starting_location_id": "park",
+  "descriptors": {
+    "skill": [
+      { "from": 0, "label": "novice" },
+      { "from": 30, "label": "skilled" },
+      { "from": 70, "label": "expert" }
+    ],
+    "relationship": [
+      { "from": -100, "label": "hostile" },
+      { "from": 0, "label": "neutral" },
+      { "from": 50, "label": "close" }
+    ],
+    "reputation": [{ "from": 0, "label": "unknown" }, { "from": 50, "label": "respected" }]
+  },
+  "themes": {
+    "default": { "id": "default", "display_name": "Default", "tokens": { "color-bg": "#fff" } }
+  }
+}

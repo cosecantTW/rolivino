@@ -1,0 +1,6 @@
+{
+  "id": "sage",
+  "display_name": "Sage",
+  "short_description": "A wise mentor",
+  "portraits": { "neutral": "sage/neutral.png", "smile": "sage/smile.png" }
+}

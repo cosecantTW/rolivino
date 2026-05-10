@@ -1,0 +1,14 @@
+{
+  "id": "ending_friend",
+  "name": "Sage's Friend",
+  "description": "You and Sage parted as friends.",
+  "trigger": {
+    "type": "relationship_in_range",
+    "character_id": "sage",
+    "min": 15
+  },
+  "priority": 100,
+  "score_formula": {
+    "relationships": { "sage": 1 }
+  }
+}

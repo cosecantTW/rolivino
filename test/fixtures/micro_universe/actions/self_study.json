@@ -1,0 +1,9 @@
+{
+  "id": "self_study",
+  "label": "Self-study",
+  "resource_costs": { "time": 1 },
+  "effects": [
+    { "kind": "skill_add", "skill_id": "study", "amount": 10 },
+    { "kind": "personality_impact", "axis_id": "ambition", "amount": 3 }
+  ]
+}

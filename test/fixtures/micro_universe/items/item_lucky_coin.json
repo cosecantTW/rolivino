@@ -1,0 +1,17 @@
+{
+  "id": "item_lucky_coin",
+  "name": "Lucky Coin",
+  "description": "A coin polished smooth by use. Adds +1 time per turn.",
+  "tags": ["starter"],
+  "activation": {
+    "kind": "loadout",
+    "effects": [
+      {
+        "kind": "resource_per_turn_modifier",
+        "resource_id": "time",
+        "delta": 1,
+        "duration": "this_run"
+      }
+    ]
+  }
+}

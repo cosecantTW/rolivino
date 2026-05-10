@@ -1,5 +1,4 @@
 import { describe, expect, test } from 'bun:test';
-import type { ConditionContext } from '../src/engine/condition';
 import { type EndingContext, resolveEnding, scoreEnding } from '../src/engine/ending';
 import type { ContentLibrary } from '../src/types/content';
 import type { Ending, ScoreFormula } from '../src/types/ending';

@@ -1,0 +1,6 @@
+{
+  "id": "rest",
+  "label": "Rest a moment",
+  "resource_costs": { "time": 1 },
+  "effects": []
+}

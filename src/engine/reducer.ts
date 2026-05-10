@@ -23,10 +23,8 @@ import { type ConditionContext, evaluateCondition } from './condition';
 import { applyEffect, applyEffects, type EffectContext } from './effect';
 import { resolveEnding } from './ending';
 import { eligibleEvents } from './event_trigger';
-import { getCurrentPhaseId } from './phase';
 import { clampResource, effectiveMax, effectivePerTurn } from './resource';
 import { rollProbability } from './rng';
-import { resolveTheme } from './theme';
 
 // ---------- helpers ----------
 
@@ -273,7 +271,7 @@ function buildInitialRunState(
     const optionId = selections.discrete_choices[step.step_id];
     if (!optionId) continue;
     const option = step.options.find((o) => o.id === optionId);
-    if (!option || !option.effects) continue;
+    if (!option?.effects) continue;
     for (const eff of option.effects) {
       const cv = stepEffectToEffect(eff);
       if (!cv) continue;
@@ -775,7 +773,7 @@ function handleSelectChoice(
 
 function handleEndTurn(
   run: RunState,
-  oldLog: Intent[],
+  _oldLog: Intent[],
   newLog: Intent[],
   ctx: ReducerContext,
 ): ReducerResult {

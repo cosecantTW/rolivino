@@ -1,0 +1,10 @@
+{
+  "id": "talk_to_sage",
+  "label": "Find Sage and chat",
+  "resource_costs": { "time": 1 },
+  "prompts_companion": true,
+  "effects": [
+    { "kind": "personality_impact", "axis_id": "social", "amount": 5 },
+    { "kind": "relationship_add_companions", "amount": 8 }
+  ]
+}

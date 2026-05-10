@@ -6,7 +6,6 @@ import type { ContentLibrary } from '../src/types/content';
 import type { Ending } from '../src/types/ending';
 import type { Event } from '../src/types/event';
 import type { ReducerContext, SessionState } from '../src/types/intent';
-import type { Item } from '../src/types/item';
 import type { Location } from '../src/types/location';
 import type { Universe } from '../src/types/universe';
 
@@ -221,10 +220,10 @@ function startedRun(over: Partial<{ universe: Universe; content: ContentLibrary 
   });
   // merge over.content into the constructed library
   if (over.content) {
-    over.content.events.forEach((v, k) => content.events.set(k, v));
-    over.content.items.forEach((v, k) => content.items.set(k, v));
-    over.content.shops.forEach((v, k) => content.shops.set(k, v));
-    over.content.endings.forEach((v, k) => content.endings.set(k, v));
+    for (const [k, v] of over.content.events) content.events.set(k, v);
+    for (const [k, v] of over.content.items) content.items.set(k, v);
+    for (const [k, v] of over.content.shops) content.shops.set(k, v);
+    for (const [k, v] of over.content.endings) content.endings.set(k, v);
   }
 
   const universe = over.universe ?? makeUniverse();
@@ -328,20 +327,20 @@ describe('event firing + select_choice', () => {
     );
 
     const content = makeContent();
-    events.forEach((v, k) => content.events.set(k, v));
+    for (const [k, v] of events) content.events.set(k, v);
 
     const characters = new Map<string, Character>();
     characters.set('hero', makeProtagonist());
     characters.set('chen', makeNpc('chen'));
-    characters.forEach((v, k) => content.characters.set(k, v));
+    for (const [k, v] of characters) content.characters.set(k, v);
 
     const locations = new Map<string, Location>();
     locations.set('lib', makeLocation('lib', ['self_study']));
-    locations.forEach((v, k) => content.locations.set(k, v));
+    for (const [k, v] of locations) content.locations.set(k, v);
 
     const actions = new Map<string, Action>();
     actions.set('self_study', makeAction('self_study', { resource_costs: { time: 1 } }));
-    actions.forEach((v, k) => content.actions.set(k, v));
+    for (const [k, v] of actions) content.actions.set(k, v);
 
     const universe = makeUniverse();
     const ctx: ReducerContext = {
@@ -400,15 +399,15 @@ describe('end_turn + run-end', () => {
       priority: -1000,
     });
     const content = makeContent();
-    endings.forEach((v, k) => content.endings.set(k, v));
+    for (const [k, v] of endings) content.endings.set(k, v);
 
     const characters = new Map<string, Character>();
     characters.set('hero', makeProtagonist());
-    characters.forEach((v, k) => content.characters.set(k, v));
+    for (const [k, v] of characters) content.characters.set(k, v);
 
     const locations = new Map<string, Location>();
     locations.set('lib', makeLocation('lib', []));
-    locations.forEach((v, k) => content.locations.set(k, v));
+    for (const [k, v] of locations) content.locations.set(k, v);
 
     const universe = makeUniverse({
       turn: {
@@ -498,11 +497,11 @@ describe('replay determinism', () => {
     actions.set('rest', makeAction('rest', { resource_costs: { time: 1 } }));
 
     const content = makeContent();
-    events.forEach((v, k) => content.events.set(k, v));
-    endings.forEach((v, k) => content.endings.set(k, v));
-    characters.forEach((v, k) => content.characters.set(k, v));
-    locations.forEach((v, k) => content.locations.set(k, v));
-    actions.forEach((v, k) => content.actions.set(k, v));
+    for (const [k, v] of events) content.events.set(k, v);
+    for (const [k, v] of endings) content.endings.set(k, v);
+    for (const [k, v] of characters) content.characters.set(k, v);
+    for (const [k, v] of locations) content.locations.set(k, v);
+    for (const [k, v] of actions) content.actions.set(k, v);
 
     const universe = makeUniverse({
       turn: {

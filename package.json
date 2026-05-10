@@ -9,7 +9,9 @@
     "typecheck": "tsc --noEmit",
     "lint": "biome check --write src/ test/",
     "format": "biome format --write src/ test/",
-    "test": "bun test"
+    "test": "bun test",
+    "lint:content": "bun src/cli/lint_content.ts",
+    "play": "bun src/cli/play.ts"
   },
   "devDependencies": {
     "@biomejs/biome": "^2.4.15",

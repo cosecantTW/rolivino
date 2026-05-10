@@ -210,11 +210,12 @@ describe('items', () => {
       universe: makeUniverse(),
       content: makeContent(),
     };
-    // biome-ignore lint/suspicious/noExplicitAny: test fixture
     c.content.items.set('drink', {
       id: 'drink',
+      name: 'Drink',
+      description: '',
       activation: { kind: 'consumable', effects: [] },
-    } as any);
+    });
     let s = makeState();
     let r = applyEffect(s, makeProgress(), { kind: 'item_grant', item_id: 'drink' }, c);
     s = r.state;
@@ -224,12 +225,13 @@ describe('items', () => {
 
   test('item_grant unique rejects duplicate', () => {
     const c: EffectContext = { universe: makeUniverse(), content: makeContent() };
-    // biome-ignore lint/suspicious/noExplicitAny: test fixture
     c.content.items.set('charm', {
       id: 'charm',
+      name: 'Charm',
+      description: '',
       unique: true,
       activation: { kind: 'passive', effects: [] },
-    } as any);
+    });
     let s = makeState();
     let r = applyEffect(s, makeProgress(), { kind: 'item_grant', item_id: 'charm' }, c);
     s = r.state;

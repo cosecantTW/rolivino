@@ -1,0 +1,34 @@
+{
+  "id": "ev_sage_advice",
+  "title": "Sage's Advice",
+  "trigger": {
+    "type": "and",
+    "conditions": [
+      { "type": "last_action_was", "action_id": "talk_to_sage" },
+      { "type": "last_companion_was", "character_id": "sage" }
+    ]
+  },
+  "once_per_run": true,
+  "scenes": [
+    {
+      "speaker": "sage",
+      "portrait_state": "smile",
+      "text": "There are no shortcuts. Choose what matters and pay its cost."
+    }
+  ],
+  "choices": [
+    {
+      "id": "ch_thank",
+      "text": "Thank Sage sincerely",
+      "effects": [
+        { "kind": "relationship_add", "character_id": "sage", "amount": 10 },
+        { "kind": "flag_set", "flag": "received_sage_blessing" }
+      ]
+    },
+    {
+      "id": "ch_dismiss",
+      "text": "Just nod and walk away",
+      "effects": [{ "kind": "personality_impact", "axis_id": "social", "amount": -3 }]
+    }
+  ]
+}

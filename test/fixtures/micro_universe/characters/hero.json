@@ -1,0 +1,7 @@
+{
+  "id": "hero",
+  "display_name": "Hero",
+  "short_description": "A protagonist",
+  "is_protagonist": true,
+  "portraits": { "neutral": "hero/neutral.png" }
+}

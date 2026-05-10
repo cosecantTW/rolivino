@@ -1,0 +1,7 @@
+{
+  "id": "wander",
+  "label": "Wander around",
+  "description": "Take a walk and observe",
+  "resource_costs": { "time": 1 },
+  "effects": [{ "kind": "personality_impact", "axis_id": "social", "amount": 2 }]
+}
