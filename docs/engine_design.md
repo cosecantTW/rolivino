@@ -234,6 +234,89 @@ Termination：`abandon_run`
 
 ---
 
+## Agent Mode Extensions (v1.5+)
+
+引擎為「agent 模式 universe」預留擴充能力，但 v1 不實作。
+
+### 何謂 agent 模式
+
+- LLM 在 runtime 動態產生新 character / event / location 等內容、串進玩家 run
+- Run 不固定回合數；end_condition 條件達成才結束
+- 適合 emergent narrative / 模擬類 universe（社交派對 / 太空殖民地 / 漂流冒險⋯）
+
+### 已在 v1 schema 預留的 hooks
+
+- ✅ `Universe.turn.end_condition?: Condition` — 變長 run 條件（v1 不必填）
+- ✅ Pure-function reducer + Intent log — agent 產出包成 Intent 進 log，replay 自動確定性
+- ✅ ContentLibrary 是 plain object — 可 wrap 為 base+dynamic 雙層
+- ✅ ReducerResult typed error — agent 產出無效時清楚回報
+
+### v1.5+ 才實作的部分
+
+#### 1. `inject_content` Intent
+
+```typescript
+| { kind: 'inject_content';
+    events?: Event[]; characters?: Character[];
+    locations?: Location[]; items?: Item[];
+    achievements?: Achievement[]; endings?: Ending[];
+  }
+```
+
+Reducer 收到後 merge 進 dynamic content layer（與 base ContentLibrary 並存的 read-only overlay）。Replay 從 intent_log 還原。
+
+#### 2. Layered ContentLibrary
+
+```
+base    : universe init 時 load 的靜態內容（hash 進 content_snapshot_hash）
+dynamic : 透過 inject_content 累積（不進 base hash）
+merged  : reducer 看到的合併視圖（id 衝突時 dynamic 覆寫 base）
+```
+
+#### 3. LLM Integration Layer（**外部，非 reducer**）
+
+```
+Player Intent → Reducer → newSession
+                              ↓
+                    Agent observer（外部 module）
+                              ↓
+                       LLM API call
+                              ↓
+                  Zod validation + ID resolution
+                              ↓
+                  inject_content Intent → Reducer → newSession'
+```
+
+引擎不知道有 LLM；只看 Intent 進來、apply 完事。Pure function 性質保留。
+
+#### 4. Inject-time validation
+
+LLM 產 JSON 進 inject_content 前必須：
+- Zod schema 驗證
+- ID 唯一性檢查（不能撞 base ContentLibrary）
+- 引用 ID 解析
+- Custom handler governance lint
+
+驗證失敗 → ReducerResult.error → orchestration layer 重試或人工介入。
+
+### Determinism 保留
+
+LLM 不確定性被 inject_content 內容**寫進 intent_log 凍結**。Replay 重跑 intent_log 即可重現該 run（完整 LLM-generated content 在 log 裡）。
+
+唯一前提：原始 LLM call 用 deterministic mode（temp=0 + 固定 seed），且 provider response 在 log 寫入時間 stable（極小機率變動）。
+
+### 哲學含意
+
+ADR-003（dev-time only LLM）**仍然成立**——agent 模式是 opt-in 的擴充、不是 default。
+
+Universe 可以選擇：
+- **Static universe**（Recursive College、第二作）：dev-time AI 產內容、runtime 無 LLM
+- **Agent universe**（v1.5+ 新類型）：runtime 動態 inject_content + LLM observer
+
+兩者共用同一個 reducer 引擎；玩家只看到不同 universe 的不同內容生成模式。
+
+---
+
 ## 開發優先順序
 
 採「作品優先、引擎為副產品」：

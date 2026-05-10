@@ -86,6 +86,57 @@
 
 ---
 
+## Agent Mode Extensions（v1.5+）
+
+### [P2] inject_content Intent
+- **What**: 新 Intent kind 支援動態注入 events/characters/locations/items/achievements/endings 進 ContentLibrary
+- **Why**: Agent universe（LLM 動態產內容）支援
+- **Effort**: M
+- **Depends on**: layered ContentLibrary + Zod runtime validation
+- **詳見**: `engine_design.md` § Agent Mode Extensions
+
+### [P2] Layered ContentLibrary（base + dynamic）
+- **What**: ContentLibrary 改為 base/dynamic 雙層；merged view；id 衝突時 dynamic 覆寫
+- **Why**: 同上
+- **Effort**: S（schema 已預留）
+
+### [P2] Agent observer module（external）
+- **What**: 外部 orchestration 模組訂閱 reducer 結果、決定何時 invoke LLM、構造 prompt、收回應、餵 inject_content
+- **Why**: 同上
+- **Effort**: L
+
+### [P2] Inject-time Zod validation
+- **What**: inject_content payload 進 reducer 前跑 Zod + ID resolution + lint
+- **Why**: 防 LLM 產 invalid 內容污染 ContentLibrary
+- **Effort**: M
+- **Depends on**: content lint CLI 重用
+
+### [P2] CausalityNote
+- **What**: RunState.causality_notes[] 紀錄重要 state 變動的 narrative 因果
+- **Why**: Year-end ceremony 的「為什麼變這樣」敘述（取代 naive top-N 摘要）
+- **Effort**: S（schema） + M（內容遷移）
+
+### [P2] Dynamic Casting (CastRole)
+- **What**: Event.cast_roles 機制；engine 在 scene playback 前依 score_formula 解析 role → character
+- **Why**: 通用 storylet（party events / 系統 filler）；多 NPC universe 必要
+- **Effort**: M
+- **Depends on**: ADR before implementation
+
+### [P3] Authoring DSL
+- **What**: 寫 events 用更 friendly 語法、compile 成 canonical JSON
+- **Effort**: M-L
+- **Depends on**: JSON schema 穩定（v1 完成後）
+
+### [P3] Theme similarity dev tool
+- **What**: dev CLI 對 events 做 embedding similarity check、flag 重複
+- **Effort**: S（用既有 LLM API）
+
+### [P3] Background NPC alibi generation
+- **What**: dev tool 為背景 NPC 生成 detailed backstory cards
+- **Effort**: M
+
+---
+
 ## v2+（長期）
 
 ### [P1] 第二 universe 驗證引擎泛用性
