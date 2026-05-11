@@ -49,6 +49,13 @@
 | `select_items` | `select_items` | `item_ids[]` |
 | `departure_confirmation` | `confirm_departure` | （觸發 transition） |
 
+`select_items` Intent 在 pre-run 階段已驗證：
+- 每個 item id 存在於 `content.items`
+- `item.activation.kind === 'loadout'`（非 loadout item 不可帶上 run）
+- 每個 id 必須在 `PlayerProgress.unlocked_item_library`
+- 數量 ≤ 對應 `select_items` step 的 `max_slots`
+- 無重複 id
+
 收到 `confirm_departure` 時，reducer 檢查必要 selections 是否齊全：
 - `protagonist_id` 缺 + 無 default protagonist → **error**
 - 任何 discrete_choice 缺選 + 無 default option → **error**
@@ -63,7 +70,7 @@
 收到 confirm_departure 時，reducer 執行：
 
 ```
-1. 計算 content_snapshot_hash = SHA-256(canonical(ContentLibrary))
+1. 計算 content_snapshot_hash = SHA-256(canonical({ universe, content }))
 2. 取出 protagonist = content.characters.get(selections.protagonist_id)
 3. RunState 初始化：
    universe_id, content_version, content_snapshot_hash 從 universe + content
@@ -178,9 +185,15 @@ PreRunEffect 是 Effect 的子集，限制為 mutation 不依賴 in-run state �
    - action = content.actions.get(intent.action_id), 存在?
    - location = content.locations.get(intent.location_id), 存在?
    - intent.action_id IN location.available_action_ids?
+   - location.discoverability passes?（hidden/locked location 不可從 intent 執行）
    - action.availability passes?
    - resource_costs satisfiable? (current >= cost for each)
    - max_per_turn 未超過?
+   - companion_character_ids 驗證（若 intent 帶 ids）：
+     * action.prompts_companion 必須為 true
+     * ids 不得重複、不得等於 active_protagonist_id
+     * 每個 id 必須存在於 content.characters
+     * 每個 character.availability 必須通過
    - 失敗 → 不變更 state，回傳 error
 
 2. Apply action:
@@ -315,7 +328,7 @@ PreRunEffect 是 Effect 的子集，限制為 mutation 不依賴 in-run state �
        intent_log,
        key_choice_summaries (derived)
      })
-   - universe_completion[universe_id] 更新計數
+   - universe_completion[universe_id] 重算（totals 從當前 ContentLibrary 計數；unlocks 取 progress 與 content id 交集）
 
 5. session.kind = 'run_ended'
    session.run = (final RunState)
@@ -368,8 +381,9 @@ PreRunEffect 是 Effect 的子集，限制為 mutation 不依賴 in-run state �
 
 ## Content snapshot
 
-- ContentLibrary 載入時計算 `content_snapshot_hash = SHA-256(canonical(content))`
+- ContentLibrary 載入時計算 `content_snapshot_hash = SHA-256(canonical({ universe, content }))`
   - canonical = sorted keys + no whitespace JSON
+  - 同時涵蓋 Universe（turn 數、phase、resource、personality、starting_location、setup steps、themes、constants），否則 universe-only 變動會保留同 hash 但 replay 行為不同
 - Run start 時記入 `RunState.content_snapshot_hash`
 - Run end 時記入 `RunHistoryEntry.content_snapshot_hash`
 - Replay：載入 RunHistoryEntry 時先驗證 hash 一致才繼續

@@ -6,23 +6,32 @@
 
 ## v1（MVP 前必做 — 可同步進行）
 
-### [P1] Pure-function engine 骨架（types.ts + Reducer + Replay log）
-- **What**: `(state, intent) → newState` 純函式 reducer；Intent log 自動記錄；Universe / Content / State / Meta / Mechanics 五層 types 完整定義
-- **Why**: 引擎核心。所有後續系統都建在這之上
-- **Depends on**: 無
-- **Context**: `engine_design.md` 的五層架構需具體化成 `types.ts` 合約；採 pure-function + replay log 設計（見 [ADR-001](./adr/001-pure-function-engine.md)）
+### [DONE] Pure-function engine 骨架（types.ts + Reducer + Replay log）
+- 14 type files + reducer with all 10 intents + Zod schemas
+- 148 tests covering reducer / condition / effect / event / ending / achievement / theme / hashing / lint
+- See `src/engine/` + `src/types/`
+
+### [DONE] Content lint CLI（`bun run lint:content`）
+- Basic load + crossref via `content_loader.ts`
+- Deep lint（recursive id refs / personality passive rule / loadout gating / companion effect rule / shop rules / scene speaker / score_formula / custom handlers / optional asset path）via `content_lint.ts`
+- CLI: `bun src/cli/lint_content.ts <content-dir>`
+
+### [DONE] Example universe（3-turn micro-test universe）
+- `test/fixtures/micro_universe`：2 chars / 2 locations / 4 actions / 2 events / 1 item / 3 endings
+- Demo: `bun src/cli/demo_playthrough.ts test/fixtures/micro_universe`
+
+### [P1] Web UI（v1）
+- **What**: 玩家用瀏覽器跑 rolivino。前端 Bun.serve + HTML imports + React，重用既有 reducer / loader / resolver
+- **Why**: 目前只有 CLI；產品形態是 VN，必須有可玩 web 版才能驗證 UX
+- **Depends on**: 引擎核心（已完成）
+- **Effort**: M
+- **Phases**: (a) shell + main menu + pre-run flow → (b) in-run HUD + map + action sub-menu → (c) event renderer（scenes + choices + portrait swap）→ (d) run-end ceremony + Codex 簡版
 
 ### [P1] Schema migration registry 機制
 - **What**: `SaveLoader` 偵測 `schema_version` 不一致 → 查 migration registry → 套用 vN→vN+1 鏈式 migrators
 - **Why**: 內容更新後玩家舊存檔不能 break
 - **Effort**: S
 - **Context**: 每次 schema bump 必須提供 migrator + round-trip test。Universe content_version 由 CI 自動 bump
-
-### [P1] Content lint CLI（`bun run lint:content`）
-- **What**: Zod schemas + ID reference checker + image asset existence + orphan detection；CI 必跑
-- **Why**: 數百個 events × 多 ID 引用，typo 必然發生
-- **Depends on**: types.ts
-- **Context**: 載入時 + dev-time 都要跑；CI block PR if 不過
 
 ### [P1] AI 文字 pipeline（provider-agnostic dev CLI）
 - **What**: `prompts/text/` templates；`runLLM(prompt, provider)` 抽象；voice consistency check
