@@ -44,5 +44,12 @@
   "in_run.action.max_per_turn": "此回合此活動已達上限",
   "in_run.action.empty": "這裡沒有可進行的活動。",
   "in_run.run_ended.title": "本輪結束",
-  "in_run.run_ended.ending": "結局：{id}"
+  "in_run.run_ended.ending": "結局：{id}",
+
+  "run_end.back_to_menu": "回主選單",
+  "run_end.summary.turns": "完成回合",
+  "run_end.summary.protagonist": "主角",
+  "run_end.summary.personality": "性格",
+  "run_end.summary.skills": "技能",
+  "run_end.summary.achievements": "解鎖成就"
 }

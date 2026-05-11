@@ -44,5 +44,12 @@
   "in_run.action.max_per_turn": "このターンの上限に達しています",
   "in_run.action.empty": "ここでできることはありません。",
   "in_run.run_ended.title": "ランが完了",
-  "in_run.run_ended.ending": "エンディング：{id}"
+  "in_run.run_ended.ending": "エンディング：{id}",
+
+  "run_end.back_to_menu": "メインメニューへ",
+  "run_end.summary.turns": "経過ターン",
+  "run_end.summary.protagonist": "主人公",
+  "run_end.summary.personality": "性格",
+  "run_end.summary.skills": "スキル",
+  "run_end.summary.achievements": "解禁した実績"
 }

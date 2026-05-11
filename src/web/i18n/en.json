@@ -44,5 +44,12 @@
   "in_run.action.max_per_turn": "Already at this turn's limit",
   "in_run.action.empty": "Nothing to do here.",
   "in_run.run_ended.title": "Run complete",
-  "in_run.run_ended.ending": "Ending: {id}"
+  "in_run.run_ended.ending": "Ending: {id}",
+
+  "run_end.back_to_menu": "Back to main menu",
+  "run_end.summary.turns": "Turns completed",
+  "run_end.summary.protagonist": "Protagonist",
+  "run_end.summary.personality": "Personality",
+  "run_end.summary.skills": "Skills",
+  "run_end.summary.achievements": "Achievements unlocked"
 }

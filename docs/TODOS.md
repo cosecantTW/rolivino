@@ -45,6 +45,7 @@
 - **Effort**: M-L
 - **Context**: 簡易版：固定 seed + ref image。進階版（ControlNet workflows / ComfyUI）→ v1.5
 - **Depends on**: 視覺風格 anchor（由 reference implementation 提供，例：Recursive College 的 DESIGN.md）
+- **Stable contract**: 解析度／長寬比／路徑慣例已凍結於 `docs/image_spec.md`；可在 pipeline 落地前先以該 spec 委託 codex 出圖
 
 ### [P1] Universe Authoring Guide
 - **What**: `docs/AUTHORING.md` — 「如何寫一個 Universe」的開發者文件

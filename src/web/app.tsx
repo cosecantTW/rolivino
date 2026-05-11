@@ -4,6 +4,7 @@ import { Header } from './components/Header';
 import { InRunShell } from './components/InRunShell';
 import { MainMenu } from './components/MainMenu';
 import { PreRunFlow } from './components/PreRunFlow';
+import { RunEndScreen } from './components/RunEndScreen';
 import { UniversePicker } from './components/UniversePicker';
 import { useI18n } from './i18n';
 import { useEngine } from './state';
@@ -117,13 +118,13 @@ function UniverseRunner({
 
   if (engine.session.kind === 'run_ended') {
     return (
-      <div className="rl-in-run">
-        <h2>{t('in_run.placeholder')}</h2>
-        <p style={{ color: 'var(--rolivino-color-muted)' }}>ending: {engine.session.ending_id}</p>
-        <button type="button" onClick={engine.returnToMainMenu}>
-          {t('menu.back')}
-        </button>
-      </div>
+      <RunEndScreen
+        bundle={bundle}
+        session={engine.session}
+        onMainMenu={() => {
+          engine.dispatch({ kind: 'abandon_run' });
+        }}
+      />
     );
   }
 
