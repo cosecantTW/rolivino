@@ -35,5 +35,14 @@
   "prerun.depart.items": "攜帶物品",
   "prerun.depart.items_none": "（無）",
 
-  "in_run.placeholder": "（Stage 5 將在此渲染 VN 主畫面：背景 + 角色 + 對話框 + HUD + 地圖）"
+  "in_run.placeholder": "（Stage 5 將在此渲染 VN 主畫面：背景 + 角色 + 對話框 + HUD + 地圖）",
+  "in_run.hud.phase": "階段",
+  "in_run.end_turn": "結束此回合",
+  "in_run.dialog.advance": "點擊繼續…",
+  "in_run.action.unavailable": "目前無法進行此活動",
+  "in_run.action.insufficient": "{resource} 不足（需要 {need}，僅有 {have}）",
+  "in_run.action.max_per_turn": "此回合此活動已達上限",
+  "in_run.action.empty": "這裡沒有可進行的活動。",
+  "in_run.run_ended.title": "本輪結束",
+  "in_run.run_ended.ending": "結局：{id}"
 }

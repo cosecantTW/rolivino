@@ -58,6 +58,26 @@ export interface Theme {
   tokens: Record<string, string>;
 }
 
+/**
+ * Optional VN presentation knobs surfaced as CSS custom properties.
+ * Engine never reads these; only the web client uses them to compose layout.
+ * Each value maps to a `--rolivino-<kebab>` custom property on :root.
+ */
+export interface UiLayout {
+  /** Position of the dialog box overlay. Default 'bottom'. */
+  dialog_box_position?: 'bottom' | 'right';
+  /** Horizontal anchor of the speaker portrait. Default 'center'. */
+  portrait_anchor?: 'left' | 'center' | 'right';
+  /** Scale factor for the portrait sprite. Default 1. */
+  portrait_scale?: number;
+  /** Optional font family override for body text (CSS font-family value). */
+  font_body?: string;
+  /** Optional font family override for headings (CSS font-family value). */
+  font_heading?: string;
+  /** Optional CSS injected verbatim at the bottom of :root scope. Sandboxed by browser. */
+  custom_css?: string;
+}
+
 /** A single step in the pre-run setup sequence. */
 export type PreRunSetupStep =
   | { kind: 'select_protagonist' }
@@ -133,4 +153,7 @@ export interface Universe {
 
   /** Trajectory-keyed theme palettes. Must include "default". */
   themes: Record<string, Theme>;
+
+  /** Optional VN presentation knobs (dialog/portrait positioning, custom CSS). */
+  ui_layout?: UiLayout;
 }

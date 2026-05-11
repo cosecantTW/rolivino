@@ -106,9 +106,10 @@ function UniverseRunner({
       <InRunShell
         bundle={bundle}
         session={engine.session}
-        onAbandon={() => {
+        progress={engine.progress}
+        dispatch={engine.dispatch}
+        onMainMenu={() => {
           engine.dispatch({ kind: 'abandon_run' });
-          engine.returnToMainMenu();
         }}
       />
     );

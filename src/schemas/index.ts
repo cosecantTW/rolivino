@@ -220,6 +220,16 @@ export const Universe = z.object({
       tokens: z.record(z.string(), z.string()),
     }),
   ),
+  ui_layout: z
+    .object({
+      dialog_box_position: z.enum(['bottom', 'right']).optional(),
+      portrait_anchor: z.enum(['left', 'center', 'right']).optional(),
+      portrait_scale: z.number().optional(),
+      font_body: z.string().optional(),
+      font_heading: z.string().optional(),
+      custom_css: z.string().optional(),
+    })
+    .optional(),
 });
 
 // ---------- Content types ----------

@@ -35,5 +35,14 @@
   "prerun.depart.items": "持ち物",
   "prerun.depart.items_none": "（なし）",
 
-  "in_run.placeholder": "（Stage 5 でここに VN 画面を描画：背景 + キャラ + ダイアログ + HUD + マップ）"
+  "in_run.placeholder": "（Stage 5 でここに VN 画面を描画：背景 + キャラ + ダイアログ + HUD + マップ）",
+  "in_run.hud.phase": "フェーズ",
+  "in_run.end_turn": "ターン終了",
+  "in_run.dialog.advance": "クリックで進む…",
+  "in_run.action.unavailable": "今は実行できません",
+  "in_run.action.insufficient": "{resource} が足りません（必要 {need}、現在 {have}）",
+  "in_run.action.max_per_turn": "このターンの上限に達しています",
+  "in_run.action.empty": "ここでできることはありません。",
+  "in_run.run_ended.title": "ランが完了",
+  "in_run.run_ended.ending": "エンディング：{id}"
 }
