@@ -1,0 +1,17 @@
+{
+  "app.title": "rolivino",
+  "app.subtitle": "敘事 roguelike 視覺小說引擎",
+
+  "picker.title": "選擇宇宙",
+  "picker.empty.title": "尚未打包任何宇宙",
+  "picker.empty.body": "請於終端執行 {cmd} 將內容打包後，重新整理頁面。",
+  "picker.meta": "v{version} · {locales}",
+
+  "menu.new_run": "開始新冒險",
+  "menu.continue": "繼續（尚未支援）",
+  "menu.back": "返回",
+
+  "common.loading": "載入中…",
+  "common.error.fetch": "無法載入內容：{message}",
+  "common.error.unknown": "發生未預期錯誤"
+}

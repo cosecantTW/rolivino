@@ -11,16 +11,23 @@
     "format": "biome format --write src/ test/",
     "test": "bun test",
     "lint:content": "bun src/cli/lint_content.ts",
-    "play": "bun src/cli/play.ts"
+    "play": "bun src/cli/play.ts",
+    "pack:universe": "bun src/cli/pack_universe.ts",
+    "serve": "bun src/web/server.ts",
+    "dev": "bun --hot src/web/server.ts"
   },
   "devDependencies": {
     "@biomejs/biome": "^2.4.15",
-    "@types/bun": "latest"
+    "@types/bun": "latest",
+    "@types/react": "^19.2.14",
+    "@types/react-dom": "^19.2.3"
   },
   "peerDependencies": {
     "typescript": "^5"
   },
   "dependencies": {
+    "react": "^19.2.6",
+    "react-dom": "^19.2.6",
     "zod": "^4.4.3"
   }
 }

@@ -1,0 +1,17 @@
+{
+  "app.title": "rolivino",
+  "app.subtitle": "Narrative roguelike visual-novel engine",
+
+  "picker.title": "Choose a universe",
+  "picker.empty.title": "No packed universes",
+  "picker.empty.body": "Run {cmd} in your terminal to pack content, then refresh.",
+  "picker.meta": "v{version} · {locales}",
+
+  "menu.new_run": "Start a new run",
+  "menu.continue": "Continue (coming soon)",
+  "menu.back": "Back",
+
+  "common.loading": "Loading…",
+  "common.error.fetch": "Failed to load content: {message}",
+  "common.error.unknown": "An unexpected error occurred"
+}

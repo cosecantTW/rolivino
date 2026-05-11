@@ -112,3 +112,6 @@ dist
 # TernJS port file
 .tern-port
 docs/codex_*
+
+# Packed universes (regenerated via bun src/cli/pack_universe.ts)
+content/

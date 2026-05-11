@@ -1,0 +1,216 @@
+/* Theme tokens default to the universe's "default" palette; runtime overrides via applyTheme(). */
+:root {
+  --rolivino-color-bg: #0f1115;
+  --rolivino-color-fg: #f4f4f5;
+  --rolivino-color-accent: #f59e0b;
+  --rolivino-color-muted: #71717a;
+  --rolivino-color-surface: rgba(255, 255, 255, 0.06);
+  --rolivino-color-surface-strong: rgba(255, 255, 255, 0.12);
+  --rolivino-color-border: rgba(255, 255, 255, 0.18);
+
+  --rolivino-font-body:
+    "Noto Sans TC", "PingFang TC", system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  --rolivino-font-heading:
+    "Noto Serif TC", "PingFang TC", Georgia, "Times New Roman", serif;
+
+  --rolivino-radius-sm: 6px;
+  --rolivino-radius-md: 10px;
+  --rolivino-radius-lg: 16px;
+  --rolivino-shadow-lg: 0 10px 40px rgba(0, 0, 0, 0.45);
+
+  /* Phase 5 will exercise these */
+  --rolivino-dialog-position: bottom;
+  --rolivino-portrait-anchor: center;
+  --rolivino-portrait-scale: 1;
+}
+
+* {
+  box-sizing: border-box;
+}
+
+html,
+body,
+#root {
+  height: 100%;
+  margin: 0;
+}
+
+body {
+  font-family: var(--rolivino-font-body);
+  color: var(--rolivino-color-fg);
+  background: var(--rolivino-color-bg);
+  font-size: 16px;
+  line-height: 1.55;
+  -webkit-font-smoothing: antialiased;
+  text-rendering: optimizeLegibility;
+}
+
+h1,
+h2,
+h3 {
+  font-family: var(--rolivino-font-heading);
+  font-weight: 600;
+  letter-spacing: 0.01em;
+  margin: 0 0 0.4em 0;
+}
+
+button {
+  font: inherit;
+  color: inherit;
+  background: var(--rolivino-color-surface);
+  border: 1px solid var(--rolivino-color-border);
+  padding: 0.6em 1.1em;
+  border-radius: var(--rolivino-radius-sm);
+  cursor: pointer;
+  transition: background 120ms ease, border-color 120ms ease;
+}
+
+button:hover:not(:disabled) {
+  background: var(--rolivino-color-surface-strong);
+  border-color: var(--rolivino-color-accent);
+}
+
+button:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+
+a {
+  color: var(--rolivino-color-accent);
+}
+
+.rl-app {
+  height: 100%;
+  display: flex;
+  flex-direction: column;
+}
+
+.rl-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 12px 24px;
+  border-bottom: 1px solid var(--rolivino-color-border);
+}
+
+.rl-header__brand {
+  font-family: var(--rolivino-font-heading);
+  font-size: 1.1rem;
+  letter-spacing: 0.04em;
+}
+
+.rl-header__locales {
+  display: flex;
+  gap: 6px;
+}
+
+.rl-header__locales button {
+  padding: 0.3em 0.7em;
+  font-size: 0.8rem;
+}
+
+.rl-header__locales button[data-active="true"] {
+  border-color: var(--rolivino-color-accent);
+  color: var(--rolivino-color-accent);
+}
+
+.rl-content {
+  flex: 1;
+  overflow: auto;
+  padding: 32px 24px;
+}
+
+/* Universe picker */
+.rl-picker {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(280px, 1fr));
+  gap: 16px;
+  max-width: 1000px;
+  margin: 0 auto;
+}
+
+.rl-card {
+  background: var(--rolivino-color-surface);
+  border: 1px solid var(--rolivino-color-border);
+  border-radius: var(--rolivino-radius-md);
+  padding: 20px;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  cursor: pointer;
+  transition: border-color 150ms ease, transform 150ms ease;
+}
+
+.rl-card:hover {
+  border-color: var(--rolivino-color-accent);
+  transform: translateY(-2px);
+}
+
+.rl-card__title {
+  font-size: 1.15rem;
+  font-family: var(--rolivino-font-heading);
+}
+
+.rl-card__meta {
+  font-size: 0.8rem;
+  color: var(--rolivino-color-muted);
+}
+
+.rl-card__desc {
+  font-size: 0.95rem;
+  line-height: 1.5;
+}
+
+/* Main menu */
+.rl-menu {
+  max-width: 540px;
+  margin: 60px auto 0;
+  text-align: center;
+}
+
+.rl-menu__title {
+  font-family: var(--rolivino-font-heading);
+  font-size: 2.5rem;
+  margin-bottom: 8px;
+}
+
+.rl-menu__subtitle {
+  color: var(--rolivino-color-muted);
+  margin-bottom: 32px;
+}
+
+.rl-menu__actions {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.rl-menu__actions button {
+  padding: 0.9em 1.4em;
+  font-size: 1.05rem;
+}
+
+/* Status / error banners */
+.rl-banner {
+  padding: 14px 18px;
+  border-radius: var(--rolivino-radius-sm);
+  margin-bottom: 16px;
+}
+
+.rl-banner--error {
+  background: rgba(239, 68, 68, 0.12);
+  border: 1px solid rgba(239, 68, 68, 0.4);
+}
+
+.rl-empty {
+  text-align: center;
+  color: var(--rolivino-color-muted);
+  margin: 80px auto 0;
+}
+
+.rl-empty code {
+  background: var(--rolivino-color-surface);
+  padding: 2px 6px;
+  border-radius: 4px;
+  font-size: 0.9em;
+}

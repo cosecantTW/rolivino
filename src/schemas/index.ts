@@ -401,3 +401,17 @@ export const Shop = z.object({
 });
 
 export { Condition };
+
+export const UniverseManifest = z.object({
+  id: z.string(),
+  name: LocalizedString,
+  description: LocalizedString,
+  author: z.string().optional(),
+  version: z.string(),
+  schema_version: z.number(),
+  content_version: z.number(),
+  supported_locales: z.array(z.string()),
+  default_locale: z.string(),
+  packed_at: z.number(),
+  content_snapshot_hash: z.string(),
+});

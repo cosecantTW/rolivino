@@ -1,0 +1,17 @@
+{
+  "app.title": "rolivino",
+  "app.subtitle": "ナラティブ・ローグライク・ビジュアルノベル・エンジン",
+
+  "picker.title": "ユニバースを選択",
+  "picker.empty.title": "パック済みユニバースがありません",
+  "picker.empty.body": "ターミナルで {cmd} を実行してパックしたあと、ページを再読み込みしてください。",
+  "picker.meta": "v{version} · {locales}",
+
+  "menu.new_run": "新しいランを開始",
+  "menu.continue": "つづきから（未対応）",
+  "menu.back": "もどる",
+
+  "common.loading": "読み込み中…",
+  "common.error.fetch": "コンテンツの読み込みに失敗しました：{message}",
+  "common.error.unknown": "予期しないエラーが発生しました"
+}
