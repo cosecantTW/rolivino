@@ -14,7 +14,7 @@ import type { LocalizedString } from '../types/universe';
 function loc(s: LocalizedString | undefined, fallback = ''): string {
   if (s === undefined) return fallback;
   if (typeof s === 'string') return s;
-  return s['zh-TW'] ?? s['en'] ?? Object.values(s)[0] ?? fallback;
+  return s['zh-TW'] ?? s.en ?? Object.values(s)[0] ?? fallback;
 }
 
 async function main() {

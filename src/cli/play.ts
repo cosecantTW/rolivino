@@ -12,11 +12,10 @@ import { stdin as input, stdout as output } from 'node:process';
 import { createInterface } from 'node:readline/promises';
 import { evaluateCondition } from '../engine/condition';
 import { loadContent } from '../engine/content_loader';
-import { resolveEnding } from '../engine/ending';
 import { getCurrentPhaseId } from '../engine/phase';
 import { makeFreshProgress, reduce, startNewRun, toMainMenu } from '../engine/reducer';
 import { generateInitialSeed } from '../engine/rng';
-import type { Choice } from '../types/event';
+import type { Choice, Scene } from '../types/event';
 import type { Intent, ReducerContext, SessionState } from '../types/intent';
 import type { LocalizedString } from '../types/universe';
 
@@ -25,7 +24,7 @@ import type { LocalizedString } from '../types/universe';
 function loc(s: LocalizedString | undefined, fallback = ''): string {
   if (s === undefined) return fallback;
   if (typeof s === 'string') return s;
-  return s['zh-TW'] ?? s['en'] ?? Object.values(s)[0] ?? fallback;
+  return s['zh-TW'] ?? s.en ?? Object.values(s)[0] ?? fallback;
 }
 
 function hr(): string {
@@ -45,6 +44,7 @@ function describeBand(value: number, bands: { from: number; label: LocalizedStri
 function renderHud(
   session: Extract<SessionState, { kind: 'in_run' }>,
   ctx: ReducerContext,
+  viewLocationId = session.run.current_location_id,
 ): string {
   const run = session.run;
   const phaseId = getCurrentPhaseId(run.current_turn, ctx.universe);
@@ -60,11 +60,11 @@ function renderHud(
     resourceLines.push(`  ${loc(r.label)}: ${v}`);
   }
 
-  const location = ctx.content.locations.get(run.current_location_id);
+  const location = ctx.content.locations.get(viewLocationId);
 
   return [
     hr(),
-    `${unitLabel} ${run.current_turn}/${totalTurns} · ${loc(phaseName)} · @ ${loc(location?.name, run.current_location_id)}`,
+    `${unitLabel} ${run.current_turn}/${totalTurns} · ${loc(phaseName)} · @ ${loc(location?.name, viewLocationId)}`,
     resourceLines.join('\n'),
     hr(),
   ].join('\n');
@@ -77,6 +77,52 @@ function renderMenu(items: { label: string; disabled?: string }[]): string {
       return `  ${i + 1}) ${it.label}${tag}`;
     })
     .join('\n');
+}
+
+function renderScenes(scenes: readonly Scene[], ctx: ReducerContext): void {
+  for (const scene of scenes) {
+    const speaker =
+      scene.speaker && scene.speaker !== 'narrator'
+        ? loc(ctx.content.characters.get(scene.speaker)?.display_name ?? scene.speaker)
+        : '';
+    const prefix = speaker ? `${speaker}: ` : '';
+    console.log(`  ${prefix}${loc(scene.text)}`);
+  }
+}
+
+function resourceLabel(resourceId: string, ctx: ReducerContext): string {
+  return loc(ctx.universe.resource_types.find((r) => r.id === resourceId)?.label, resourceId);
+}
+
+type CliAction = NonNullable<ReturnType<ReducerContext['content']['actions']['get']>>;
+
+function actionUnavailableReason(
+  action: CliAction,
+  run: Extract<SessionState, { kind: 'in_run' }>['run'],
+  progress: ReducerContext['progress'],
+  ctx: ReducerContext,
+): string | undefined {
+  const condCtx = {
+    state: run,
+    progress,
+    universe: ctx.universe,
+    content: ctx.content,
+    customPredicates: ctx.customPredicates,
+  };
+  if (action.availability && !evaluateCondition(action.availability, condCtx)) {
+    return action.unavailable_hint
+      ? loc(action.unavailable_hint)
+      : 'You do not meet the requirement for this action yet.';
+  }
+  if (action.resource_costs) {
+    for (const [resourceId, cost] of Object.entries(action.resource_costs)) {
+      const have = run.resources[resourceId] ?? 0;
+      if (have < cost) {
+        return `You need ${cost} ${resourceLabel(resourceId, ctx)}, but only have ${have}.`;
+      }
+    }
+  }
+  return undefined;
 }
 
 // ---------- Prompt ----------
@@ -153,7 +199,11 @@ async function runPreRun(
       session = r.session;
       progress = r.progress;
     } else if (step.kind === 'select_items') {
-      const unlocked = progress.unlocked_item_library.filter((id) => ctx.content.items.has(id));
+      // Restrict picker to loadout-kind items; reducer rejects other activations.
+      const unlocked = progress.unlocked_item_library.filter((id) => {
+        const it = ctx.content.items.get(id);
+        return it !== undefined && it.activation.kind === 'loadout';
+      });
       console.log(`\nSelect items to bring (max ${step.max_slots}):`);
       if (unlocked.length === 0) {
         console.log('  (no items unlocked yet — skipping)');
@@ -216,10 +266,11 @@ async function runInRun(
 ): Promise<{ session: SessionState; progress: typeof ctx.progress }> {
   let session: SessionState = initialSession;
   let progress = initialProgress;
+  let viewLocationId = initialSession.run.current_location_id;
 
   while (session.kind === 'in_run') {
     const run = session.run;
-    console.log(`\n${renderHud(session, ctx)}`);
+    console.log(`\n${renderHud(session, ctx, viewLocationId)}`);
 
     if (run.ongoing_event) {
       const event = ctx.content.events.get(run.ongoing_event.event_id);
@@ -229,13 +280,7 @@ async function runInRun(
       }
       // Render scenes
       console.log(`\n[${loc(event.title)}]\n`);
-      for (const scene of event.scenes) {
-        const speaker = scene.speaker
-          ? loc(ctx.content.characters.get(scene.speaker)?.display_name ?? scene.speaker)
-          : '';
-        const prefix = speaker ? `${speaker}: ` : '';
-        console.log(`  ${prefix}${loc(scene.text)}`);
-      }
+      renderScenes(event.scenes, ctx);
       // Render choices
       const visibleChoices: { choice: Choice; label: string; disabledHint?: string }[] = [];
       for (const ch of event.choices ?? []) {
@@ -277,16 +322,46 @@ async function runInRun(
       session = r.session;
       progress = r.progress;
     } else {
-      // Player view: pick action at current location
-      const location = ctx.content.locations.get(run.current_location_id);
+      // Player view: pick action at the currently viewed location.
+      const location =
+        ctx.content.locations.get(viewLocationId) ??
+        ctx.content.locations.get(run.current_location_id);
       if (!location) {
-        console.error(`Engine bug: current_location_id ${run.current_location_id} not found`);
+        console.error(`Engine bug: current location ${viewLocationId} not found`);
         break;
       }
-      const actionMenu: { label: string; intent: Intent; disabledHint?: string }[] = [];
+      const actionMenu: {
+        label: string;
+        kind: 'action' | 'move' | 'system';
+        intent?: Intent;
+        actionId?: string;
+        locationId?: string;
+        disabledHint?: string;
+      }[] = [];
       for (const aid of location.available_action_ids) {
         const action = ctx.content.actions.get(aid);
         if (!action) continue;
+        const disabledHint = actionUnavailableReason(action, run, progress, ctx);
+        const baseLabel = loc(action.label);
+        const costLabel = action.resource_costs
+          ? ` (${Object.entries(action.resource_costs)
+              .map(([k, v]) => `-${v} ${resourceLabel(k, ctx)}`)
+              .join(', ')})`
+          : '';
+        const hintLabel = action.effect_hint ? ` — ${loc(action.effect_hint)}` : '';
+        actionMenu.push({
+          label: `${baseLabel}${costLabel}${hintLabel}`,
+          kind: 'action',
+          actionId: aid,
+          locationId: location.id,
+          intent: { kind: 'execute_action', action_id: aid, location_id: location.id },
+          disabledHint,
+        });
+      }
+
+      // Other locations to view. Movement in the CLI is navigation, not an engine action.
+      for (const other of ctx.content.locations.values()) {
+        if (other.id === location.id) continue;
         const condCtx = {
           state: run,
           progress,
@@ -294,46 +369,25 @@ async function runInRun(
           content: ctx.content,
           customPredicates: ctx.customPredicates,
         };
-        let disabledHint: string | undefined;
-        if (action.availability && !evaluateCondition(action.availability, condCtx)) {
-          disabledHint = 'requires';
-        }
-        if (action.resource_costs) {
-          for (const [r, c] of Object.entries(action.resource_costs)) {
-            if ((run.resources[r] ?? 0) < c) {
-              disabledHint = `needs ${c} ${r}`;
-              break;
-            }
-          }
-        }
-        const baseLabel = loc(action.label);
-        const costLabel = action.resource_costs
-          ? ` (${Object.entries(action.resource_costs)
-              .map(([k, v]) => `-${v} ${k}`)
-              .join(', ')})`
-          : '';
+        if (other.discoverability && !evaluateCondition(other.discoverability, condCtx)) continue;
         actionMenu.push({
-          label: `${baseLabel}${costLabel}`,
-          intent: { kind: 'execute_action', action_id: aid, location_id: location.id },
-          disabledHint,
-        });
-      }
-
-      // Other locations to move to (executing an action there)
-      for (const other of ctx.content.locations.values()) {
-        if (other.id === location.id) continue;
-        actionMenu.push({
-          label: `Go to ${loc(other.name)} ⤴`,
-          intent: { kind: 'execute_action', action_id: '_move', location_id: other.id },
-          disabledHint: 'use action at destination',
+          label: `Go to ${loc(other.name)}`,
+          kind: 'move',
+          locationId: other.id,
         });
       }
 
       const finalMenu = [
         ...actionMenu,
-        { label: 'End turn', intent: { kind: 'end_turn' } as Intent, disabledHint: undefined },
+        {
+          label: 'End turn',
+          kind: 'system' as const,
+          intent: { kind: 'end_turn' } as Intent,
+          disabledHint: undefined,
+        },
         {
           label: 'Abandon run',
+          kind: 'system' as const,
           intent: { kind: 'abandon_run' } as Intent,
           disabledHint: undefined,
         },
@@ -343,56 +397,66 @@ async function runInRun(
       const idx = await promptNumber('Select', finalMenu.length);
       const picked = finalMenu[idx - 1];
       if (!picked) continue;
-      if (picked.disabledHint && picked.intent.kind === 'execute_action') {
-        // Special: "go to" entries are visual; use the location's actions instead by warping current view
-        if (picked.intent.action_id === '_move') {
-          // Trigger by listing target's actions on next iteration via switching current location through its first action
-          const target = ctx.content.locations.get(picked.intent.location_id);
-          const firstAid = target?.available_action_ids[0];
-          if (firstAid) {
-            const r = reduce(
-              session,
-              {
-                kind: 'execute_action',
-                action_id: firstAid,
-                location_id: picked.intent.location_id,
-              },
-              { ...ctx, progress },
-            );
-            if (!r.ok) {
-              console.log(`(cannot go: ${formatError(r.error)})`);
-              continue;
-            }
-            session = r.session;
-            progress = r.progress;
-          }
-          continue;
-        }
+      if (picked.kind === 'move') {
+        if (picked.locationId) viewLocationId = picked.locationId;
+        continue;
+      }
+      if (picked.disabledHint && picked.kind === 'action') {
         console.log(`(${picked.disabledHint})`);
         continue;
       }
+      if (!picked.intent) continue;
       const r = reduce(session, picked.intent, { ...ctx, progress });
       if (!r.ok) {
-        console.log(`(${formatError(r.error)})`);
+        console.log(`(${formatError(r.error, ctx)})`);
         continue;
+      }
+      if (picked.kind === 'action' && picked.actionId) {
+        const action = ctx.content.actions.get(picked.actionId);
+        if (action?.result_scenes && action.result_scenes.length > 0) {
+          console.log('');
+          renderScenes(action.result_scenes, ctx);
+        }
       }
       session = r.session;
       progress = r.progress;
+      if (session.kind === 'in_run') viewLocationId = session.run.current_location_id;
     }
   }
 
   return { session, progress };
 }
 
-function formatError(err: {
-  code: string;
-  reason?: string;
-  resource_id?: string;
-  required?: number;
-  have?: number;
-}): string {
+function formatError(
+  err: {
+    code: string;
+    reason?: string;
+    resource_id?: string;
+    required?: number;
+    have?: number;
+    condition_path?: string;
+    ref_type?: string;
+    id?: string;
+  },
+  ctx: ReducerContext,
+): string {
   if (err.code === 'resource_insufficient') {
-    return `not enough ${err.resource_id} (need ${err.required}, have ${err.have})`;
+    return `You need ${err.required} ${resourceLabel(err.resource_id ?? '', ctx)}, but only have ${err.have}.`;
+  }
+  if (err.code === 'condition_failed') {
+    if (err.condition_path === 'location.discoverability') {
+      return 'That place is not available yet.';
+    }
+    if (err.condition_path === 'action.availability') {
+      return 'You do not meet the requirement for this action yet.';
+    }
+    return 'A requirement is not met yet.';
+  }
+  if (err.code === 'content_not_found') {
+    return `Content reference not found: ${err.ref_type ?? 'content'} ${err.id ?? ''}`.trim();
+  }
+  if (err.code === 'max_per_turn_exceeded') {
+    return 'You have already done that as many times as allowed this turn.';
   }
   return err.reason ?? err.code;
 }
@@ -476,11 +540,11 @@ async function main() {
     content_snapshot_hash: loaded.contentSnapshotHash,
   };
 
-  // For demo purposes, pre-unlock a sample item.
-  if (loaded.content.items.size > 0) {
-    const firstItemId = Array.from(loaded.content.items.keys())[0];
-    if (firstItemId) ctx.progress.unlocked_item_library.push(firstItemId);
-  }
+  // For demo purposes, pre-unlock a sample loadout item if any exist.
+  const firstLoadoutId = Array.from(loaded.content.items.values()).find(
+    (it) => it.activation.kind === 'loadout',
+  )?.id;
+  if (firstLoadoutId) ctx.progress.unlocked_item_library.push(firstLoadoutId);
 
   let progress = ctx.progress;
   while (true) {
