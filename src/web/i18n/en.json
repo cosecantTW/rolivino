@@ -11,7 +11,29 @@
   "menu.continue": "Continue (coming soon)",
   "menu.back": "Back",
 
+  "common.continue": "Continue",
   "common.loading": "Loading…",
   "common.error.fetch": "Failed to load content: {message}",
-  "common.error.unknown": "An unexpected error occurred"
+  "common.error.unknown": "An unexpected error occurred",
+  "common.error.intent": "Invalid action: {reason}",
+
+  "prerun.breadcrumb.protagonist": "Step 1 · Choose protagonist",
+  "prerun.breadcrumb.discrete": "Step · Setup",
+  "prerun.breadcrumb.items": "Step · Loadout",
+  "prerun.protagonist.title": "Whose journey will you live?",
+  "prerun.protagonist.hint": "Pick a protagonist to continue",
+
+  "prerun.items.title": "Choose your loadout",
+  "prerun.items.body": "Bring up to {max} loadout item(s)",
+  "prerun.items.empty": "No loadout items unlocked yet; come back after unlocking some.",
+  "prerun.items.selected": "Selected {count} / {max}",
+  "prerun.items.skip": "Skip (bring nothing)",
+
+  "prerun.depart.title": "Ready to begin",
+  "prerun.depart.button": "Depart",
+  "prerun.depart.protagonist": "Protagonist",
+  "prerun.depart.items": "Loadout",
+  "prerun.depart.items_none": "(none)",
+
+  "in_run.placeholder": "(Stage 5 will render the VN scene here: background + character + dialog + HUD + map)"
 }

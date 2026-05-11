@@ -214,3 +214,200 @@ a {
   border-radius: 4px;
   font-size: 0.9em;
 }
+
+/* ---------- Pre-run flow ---------- */
+
+.rl-step {
+  max-width: 920px;
+  margin: 0 auto;
+}
+
+.rl-step__header {
+  text-align: center;
+  margin-bottom: 24px;
+}
+
+.rl-step__breadcrumb {
+  font-size: 0.85rem;
+  color: var(--rolivino-color-muted);
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+}
+
+.rl-step__title {
+  font-family: var(--rolivino-font-heading);
+  font-size: 1.8rem;
+  margin-top: 6px;
+}
+
+.rl-step__desc {
+  color: var(--rolivino-color-muted);
+  max-width: 640px;
+  margin: 8px auto 0;
+  line-height: 1.6;
+}
+
+.rl-step__footer {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 12px;
+  margin-top: 28px;
+}
+
+.rl-step__hint {
+  font-size: 0.85rem;
+  color: var(--rolivino-color-muted);
+}
+
+/* Selectable card grids (protagonists, options, items) */
+.rl-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+  gap: 14px;
+}
+
+.rl-selectable {
+  background: var(--rolivino-color-surface);
+  border: 2px solid var(--rolivino-color-border);
+  border-radius: var(--rolivino-radius-md);
+  padding: 16px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  cursor: pointer;
+  text-align: left;
+  transition: border-color 120ms ease, background 120ms ease, transform 120ms ease;
+}
+
+.rl-selectable:hover:not(:disabled) {
+  border-color: var(--rolivino-color-accent);
+  background: var(--rolivino-color-surface-strong);
+}
+
+.rl-selectable[data-selected="true"] {
+  border-color: var(--rolivino-color-accent);
+  background: var(--rolivino-color-surface-strong);
+}
+
+.rl-selectable__title {
+  font-family: var(--rolivino-font-heading);
+  font-size: 1.05rem;
+}
+
+.rl-selectable__desc {
+  font-size: 0.9rem;
+  color: var(--rolivino-color-muted);
+  line-height: 1.5;
+}
+
+/* Portrait component */
+.rl-portrait {
+  width: 96px;
+  height: 96px;
+  border-radius: 50%;
+  background: var(--rolivino-color-surface-strong);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-family: var(--rolivino-font-heading);
+  font-size: 1.6rem;
+  color: var(--rolivino-color-fg);
+  overflow: hidden;
+  flex-shrink: 0;
+  border: 2px solid var(--rolivino-color-border);
+}
+
+.rl-portrait img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.rl-protagonist-row {
+  display: flex;
+  gap: 14px;
+  align-items: center;
+}
+
+/* Departure / confirm card */
+.rl-confirm {
+  max-width: 540px;
+  margin: 0 auto;
+  text-align: center;
+  background: var(--rolivino-color-surface);
+  border: 1px solid var(--rolivino-color-border);
+  padding: 32px;
+  border-radius: var(--rolivino-radius-lg);
+  box-shadow: var(--rolivino-shadow-lg);
+}
+
+.rl-confirm__title {
+  font-family: var(--rolivino-font-heading);
+  font-size: 1.6rem;
+  margin-bottom: 12px;
+}
+
+.rl-confirm__summary {
+  text-align: left;
+  font-size: 0.95rem;
+  margin: 18px 0;
+  padding: 12px 16px;
+  background: var(--rolivino-color-bg);
+  border-radius: var(--rolivino-radius-sm);
+  border: 1px solid var(--rolivino-color-border);
+}
+
+.rl-confirm__summary dt {
+  font-size: 0.75rem;
+  color: var(--rolivino-color-muted);
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+  margin-top: 8px;
+}
+
+.rl-confirm__summary dt:first-child {
+  margin-top: 0;
+}
+
+.rl-confirm__summary dd {
+  margin: 4px 0 0;
+}
+
+.rl-confirm button {
+  font-size: 1.1rem;
+  padding: 0.9em 2em;
+  background: var(--rolivino-color-accent);
+  color: #111;
+  border-color: var(--rolivino-color-accent);
+}
+
+.rl-confirm button:hover:not(:disabled) {
+  filter: brightness(1.1);
+}
+
+/* In-run shell placeholder */
+.rl-in-run {
+  max-width: 720px;
+  margin: 0 auto;
+  text-align: center;
+  padding: 32px;
+}
+
+.rl-in-run__hud {
+  display: flex;
+  justify-content: center;
+  gap: 18px;
+  flex-wrap: wrap;
+  margin-top: 16px;
+  font-size: 0.95rem;
+  color: var(--rolivino-color-muted);
+}
+
+.rl-in-run__hud span {
+  padding: 6px 12px;
+  border-radius: var(--rolivino-radius-sm);
+  border: 1px solid var(--rolivino-color-border);
+  background: var(--rolivino-color-surface);
+  color: var(--rolivino-color-fg);
+}

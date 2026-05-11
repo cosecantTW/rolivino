@@ -11,7 +11,29 @@
   "menu.continue": "繼續（尚未支援）",
   "menu.back": "返回",
 
+  "common.continue": "繼續",
   "common.loading": "載入中…",
   "common.error.fetch": "無法載入內容：{message}",
-  "common.error.unknown": "發生未預期錯誤"
+  "common.error.unknown": "發生未預期錯誤",
+  "common.error.intent": "操作無效：{reason}",
+
+  "prerun.breadcrumb.protagonist": "Step 1 · 選擇主角",
+  "prerun.breadcrumb.discrete": "Step · 設定",
+  "prerun.breadcrumb.items": "Step · 裝備",
+  "prerun.protagonist.title": "你將以誰的視角踏上旅程？",
+  "prerun.protagonist.hint": "選定主角後可繼續下一步",
+
+  "prerun.items.title": "選擇要帶上的物品",
+  "prerun.items.body": "最多可帶 {max} 件 loadout 物品",
+  "prerun.items.empty": "目前尚未解鎖任何 loadout 物品；之後解鎖後再回來看看。",
+  "prerun.items.selected": "已選 {count} / {max}",
+  "prerun.items.skip": "略過（不帶物品）",
+
+  "prerun.depart.title": "準備就緒",
+  "prerun.depart.button": "出發",
+  "prerun.depart.protagonist": "主角",
+  "prerun.depart.items": "攜帶物品",
+  "prerun.depart.items_none": "（無）",
+
+  "in_run.placeholder": "（Stage 5 將在此渲染 VN 主畫面：背景 + 角色 + 對話框 + HUD + 地圖）"
 }
