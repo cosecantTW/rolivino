@@ -15,7 +15,7 @@ import type {
   ReducerResult,
   SessionState,
 } from '../types/intent';
-import type { PlayerProgress } from '../types/progress';
+import type { PlayerProgress, UniverseCompletion } from '../types/progress';
 import type { ActionLogEntry, EventLogEntry, RunState } from '../types/runstate';
 import type { Universe } from '../types/universe';
 import { checkAchievements } from './achievement';
@@ -377,6 +377,33 @@ function turnStartSequence(
   return nat;
 }
 
+/** Recompute UniverseCompletion from current ContentLibrary totals and PlayerProgress unlocks. */
+function computeUniverseCompletion(
+  universeId: string,
+  progress: PlayerProgress,
+  ctx: ReducerContext,
+): UniverseCompletion {
+  const endingIds = new Set(ctx.content.endings.keys());
+  const itemIds = new Set(ctx.content.items.keys());
+  const achievementIds = new Set(ctx.content.achievements.keys());
+
+  const unlockedEndings = progress.unlocked_endings.filter((id) => endingIds.has(id));
+  const unlockedItems = progress.unlocked_item_library.filter((id) => itemIds.has(id));
+  const unlockedAchievements = progress.unlocked_achievements.filter((id) =>
+    achievementIds.has(id),
+  );
+
+  void universeId; // reserved for future multi-universe content library
+  return {
+    total_endings: endingIds.size,
+    unlocked_endings: unlockedEndings,
+    total_items: itemIds.size,
+    unlocked_items: unlockedItems,
+    total_achievements: achievementIds.size,
+    unlocked_achievements: unlockedAchievements,
+  };
+}
+
 // ---------- Run-end resolution ----------
 
 function resolveRunEnd(
@@ -435,6 +462,15 @@ function resolveRunEnd(
     ],
   };
 
+  // Recompute UniverseCompletion entry from ContentLibrary totals + progress unlocks.
+  p = {
+    ...p,
+    universe_completion: {
+      ...p.universe_completion,
+      [s.universe_id]: computeUniverseCompletion(s.universe_id, p, ctx),
+    },
+  };
+
   // 5. session.kind = 'run_ended'
   return {
     session: { kind: 'run_ended', run: s, ending_id: endingId, intent_log: intentLog },
@@ -443,6 +479,89 @@ function resolveRunEnd(
 }
 
 // ---------- Validation helpers ----------
+
+function validateSelectItems(
+  itemIds: readonly string[],
+  ctx: ReducerContext,
+): EngineError | undefined {
+  // Duplicates
+  const seen = new Set<string>();
+  for (const id of itemIds) {
+    if (seen.has(id)) {
+      return { code: 'invalid_intent', reason: `duplicate item id: ${id}` };
+    }
+    seen.add(id);
+  }
+
+  // max_slots from matching pre_run_setup_step
+  const step = ctx.universe.pre_run_setup_steps.find((s) => s.kind === 'select_items');
+  if (!step || step.kind !== 'select_items') {
+    if (itemIds.length > 0) {
+      return { code: 'invalid_intent', reason: 'universe has no select_items setup step' };
+    }
+    return undefined;
+  }
+  if (itemIds.length > step.max_slots) {
+    return {
+      code: 'invalid_intent',
+      reason: `selected ${itemIds.length} items exceeds max_slots ${step.max_slots}`,
+    };
+  }
+
+  // Per-item: exists, loadout, unlocked
+  const unlocked = new Set(ctx.progress.unlocked_item_library);
+  for (const id of itemIds) {
+    const item = ctx.content.items.get(id);
+    if (!item) {
+      return { code: 'content_not_found', ref_type: 'item', id };
+    }
+    if (item.activation.kind !== 'loadout') {
+      return {
+        code: 'invalid_intent',
+        reason: `item ${id} activation is ${item.activation.kind}, not loadout`,
+      };
+    }
+    if (!unlocked.has(id)) {
+      return { code: 'invalid_intent', reason: `item ${id} not in unlocked_item_library` };
+    }
+  }
+  return undefined;
+}
+
+function validateCompanions(
+  action: Action,
+  ids: readonly string[] | undefined,
+  state: RunState,
+  condCtx: ConditionContext,
+): EngineError | undefined {
+  if (!ids || ids.length === 0) return undefined;
+
+  if (!action.prompts_companion) {
+    return {
+      code: 'invalid_intent',
+      reason: `action ${action.id} does not prompt_companion but ids were supplied`,
+    };
+  }
+
+  const seen = new Set<string>();
+  for (const id of ids) {
+    if (seen.has(id)) {
+      return { code: 'invalid_intent', reason: `duplicate companion id: ${id}` };
+    }
+    seen.add(id);
+    if (id === state.active_protagonist_id) {
+      return { code: 'invalid_intent', reason: `companion id ${id} is the active protagonist` };
+    }
+    const character = condCtx.content.characters.get(id);
+    if (!character) {
+      return { code: 'content_not_found', ref_type: 'character', id };
+    }
+    if (character.availability && !evaluateCondition(character.availability, condCtx)) {
+      return { code: 'condition_failed', condition_path: `character.availability:${id}` };
+    }
+  }
+  return undefined;
+}
 
 function validateAction(
   action: Action,
@@ -462,11 +581,21 @@ function validateAction(
     };
   }
 
-  // availability
   const condCtx = buildConditionContext(state, ctx.progress, ctx);
+
+  // Location discoverability: hidden/locked locations cannot host action execution.
+  if (location.discoverability && !evaluateCondition(location.discoverability, condCtx)) {
+    return { code: 'condition_failed', condition_path: 'location.discoverability' };
+  }
+
+  // availability
   if (action.availability && !evaluateCondition(action.availability, condCtx)) {
     return { code: 'condition_failed', condition_path: 'action.availability' };
   }
+
+  // Companion validation
+  const companionErr = validateCompanions(action, intent.companion_character_ids, state, condCtx);
+  if (companionErr) return companionErr;
 
   // resource costs
   if (action.resource_costs) {
@@ -532,6 +661,8 @@ function reducePreRun(
       return ok({ kind: 'pre_run', selections: next, intent_log: newLog }, ctx.progress);
     }
     case 'select_items': {
+      const err = validateSelectItems(intent.item_ids, ctx);
+      if (err) return fail(session, ctx.progress, err);
       const next: PreRunSelections = { ...selections, item_ids: [...intent.item_ids] };
       return ok({ kind: 'pre_run', selections: next, intent_log: newLog }, ctx.progress);
     }

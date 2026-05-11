@@ -6,6 +6,7 @@ import type { ContentLibrary } from '../src/types/content';
 import type { Ending } from '../src/types/ending';
 import type { Event } from '../src/types/event';
 import type { ReducerContext, SessionState } from '../src/types/intent';
+import type { Item } from '../src/types/item';
 import type { Location } from '../src/types/location';
 import type { Universe } from '../src/types/universe';
 
@@ -544,5 +545,354 @@ describe('replay determinism', () => {
     const b = run();
     expect(JSON.stringify(a.session)).toBe(JSON.stringify(b.session));
     expect(JSON.stringify(a.progress)).toBe(JSON.stringify(b.progress));
+  });
+});
+
+// ----------------------------------------------------------------------
+// Reducer validation fixes (handoff-2026-05-11)
+// ----------------------------------------------------------------------
+
+describe('location.discoverability enforcement', () => {
+  test('hidden location rejects execute_action with condition_failed', () => {
+    const characters = new Map<string, Character>();
+    characters.set('hero', makeProtagonist());
+    const locations = new Map<string, Location>();
+    locations.set('lib', makeLocation('lib', ['rest']));
+    const secret: Location = {
+      ...makeLocation('vault', ['rest']),
+      discoverability: { type: 'flag_set', flag: 'open_vault' },
+    };
+    locations.set('vault', secret);
+    const actions = new Map<string, Action>();
+    actions.set('rest', makeAction('rest', { resource_costs: { time: 1 } }));
+
+    const universe = makeUniverse();
+    const ctx: ReducerContext = {
+      universe,
+      content: makeContent({ characters, locations, actions }),
+      progress: makeFreshProgress(universe.id),
+      content_snapshot_hash: 'h',
+    };
+    let session: SessionState = startNewRun();
+    let progress = ctx.progress;
+    for (const intent of [
+      { kind: 'select_protagonist' as const, protagonist_id: 'hero' },
+      { kind: 'select_items' as const, item_ids: [] },
+      { kind: 'confirm_departure' as const, initial_rng_seed: 1 },
+    ]) {
+      const r = reduce(session, intent, { ...ctx, progress });
+      if (!r.ok) throw new Error('setup');
+      session = r.session;
+      progress = r.progress;
+    }
+    const r = reduce(
+      session,
+      { kind: 'execute_action', action_id: 'rest', location_id: 'vault' },
+      { ...ctx, progress },
+    );
+    expect(r.ok).toBe(false);
+    if (!r.ok) {
+      expect(r.error.code).toBe('condition_failed');
+      if (r.error.code === 'condition_failed') {
+        expect(r.error.condition_path).toBe('location.discoverability');
+      }
+    }
+  });
+});
+
+describe('select_items validation', () => {
+  function loadoutItem(id: string): Item {
+    return {
+      id,
+      name: id,
+      description: '',
+      activation: { kind: 'loadout', effects: [] },
+    };
+  }
+  function consumableItem(id: string): Item {
+    return {
+      id,
+      name: id,
+      description: '',
+      activation: { kind: 'consumable', effects: [] },
+    };
+  }
+  function setupCtx(opts: { items: Item[]; unlocked: string[]; maxSlots: number }): ReducerContext {
+    const characters = new Map<string, Character>();
+    characters.set('hero', makeProtagonist());
+    const itemsMap = new Map<string, Item>();
+    for (const it of opts.items) itemsMap.set(it.id, it);
+    const universe = makeUniverse({
+      pre_run_setup_steps: [
+        { kind: 'select_protagonist' },
+        { kind: 'select_items', max_slots: opts.maxSlots },
+        { kind: 'departure_confirmation' },
+      ],
+    });
+    const progress = makeFreshProgress(universe.id);
+    progress.unlocked_item_library = [...opts.unlocked];
+    return {
+      universe,
+      content: makeContent({ characters, items: itemsMap }),
+      progress,
+      content_snapshot_hash: 'h',
+    };
+  }
+
+  test('rejects unknown item id', () => {
+    const ctx = setupCtx({ items: [], unlocked: [], maxSlots: 1 });
+    const r = reduce(startNewRun(), { kind: 'select_items', item_ids: ['ghost'] }, ctx);
+    expect(r.ok).toBe(false);
+    if (!r.ok) expect(r.error.code).toBe('content_not_found');
+  });
+
+  test('rejects non-loadout item', () => {
+    const ctx = setupCtx({
+      items: [consumableItem('potion')],
+      unlocked: ['potion'],
+      maxSlots: 1,
+    });
+    const r = reduce(startNewRun(), { kind: 'select_items', item_ids: ['potion'] }, ctx);
+    expect(r.ok).toBe(false);
+    if (!r.ok) expect(r.error.code).toBe('invalid_intent');
+  });
+
+  test('rejects item not in unlocked_item_library', () => {
+    const ctx = setupCtx({ items: [loadoutItem('coin')], unlocked: [], maxSlots: 1 });
+    const r = reduce(startNewRun(), { kind: 'select_items', item_ids: ['coin'] }, ctx);
+    expect(r.ok).toBe(false);
+    if (!r.ok) expect(r.error.code).toBe('invalid_intent');
+  });
+
+  test('rejects count exceeding max_slots', () => {
+    const ctx = setupCtx({
+      items: [loadoutItem('a'), loadoutItem('b')],
+      unlocked: ['a', 'b'],
+      maxSlots: 1,
+    });
+    const r = reduce(startNewRun(), { kind: 'select_items', item_ids: ['a', 'b'] }, ctx);
+    expect(r.ok).toBe(false);
+    if (!r.ok) expect(r.error.code).toBe('invalid_intent');
+  });
+
+  test('rejects duplicates', () => {
+    const ctx = setupCtx({ items: [loadoutItem('a')], unlocked: ['a'], maxSlots: 2 });
+    const r = reduce(startNewRun(), { kind: 'select_items', item_ids: ['a', 'a'] }, ctx);
+    expect(r.ok).toBe(false);
+    if (!r.ok) expect(r.error.code).toBe('invalid_intent');
+  });
+
+  test('accepts valid loadout selection', () => {
+    const ctx = setupCtx({ items: [loadoutItem('a')], unlocked: ['a'], maxSlots: 1 });
+    const r = reduce(startNewRun(), { kind: 'select_items', item_ids: ['a'] }, ctx);
+    expect(r.ok).toBe(true);
+  });
+});
+
+describe('execute_action companion validation', () => {
+  function setup(opts: { action?: Partial<Action>; companions?: Character[] }): {
+    session: SessionState;
+    progress: ReturnType<typeof makeFreshProgress>;
+    ctx: ReducerContext;
+  } {
+    const characters = new Map<string, Character>();
+    characters.set('hero', makeProtagonist());
+    for (const c of opts.companions ?? []) characters.set(c.id, c);
+    const locations = new Map<string, Location>();
+    locations.set('lib', makeLocation('lib', ['chat']));
+    const actions = new Map<string, Action>();
+    actions.set(
+      'chat',
+      makeAction('chat', {
+        resource_costs: { time: 1 },
+        prompts_companion: true,
+        ...opts.action,
+      }),
+    );
+
+    const universe = makeUniverse();
+    const ctx: ReducerContext = {
+      universe,
+      content: makeContent({ characters, locations, actions }),
+      progress: makeFreshProgress(universe.id),
+      content_snapshot_hash: 'h',
+    };
+    let session: SessionState = startNewRun();
+    let progress = ctx.progress;
+    for (const intent of [
+      { kind: 'select_protagonist' as const, protagonist_id: 'hero' },
+      { kind: 'select_items' as const, item_ids: [] },
+      { kind: 'confirm_departure' as const, initial_rng_seed: 1 },
+    ]) {
+      const r = reduce(session, intent, { ...ctx, progress });
+      if (!r.ok) throw new Error('setup');
+      session = r.session;
+      progress = r.progress;
+    }
+    return { session, progress, ctx };
+  }
+
+  test('rejects companion ids when action does not prompt_companion', () => {
+    const { session, progress, ctx } = setup({
+      action: { prompts_companion: false },
+      companions: [makeNpc('chen')],
+    });
+    const r = reduce(
+      session,
+      {
+        kind: 'execute_action',
+        action_id: 'chat',
+        location_id: 'lib',
+        companion_character_ids: ['chen'],
+      },
+      { ...ctx, progress },
+    );
+    expect(r.ok).toBe(false);
+    if (!r.ok) expect(r.error.code).toBe('invalid_intent');
+  });
+
+  test('rejects unknown companion id', () => {
+    const { session, progress, ctx } = setup({});
+    const r = reduce(
+      session,
+      {
+        kind: 'execute_action',
+        action_id: 'chat',
+        location_id: 'lib',
+        companion_character_ids: ['ghost'],
+      },
+      { ...ctx, progress },
+    );
+    expect(r.ok).toBe(false);
+    if (!r.ok) expect(r.error.code).toBe('content_not_found');
+  });
+
+  test('rejects active protagonist as companion', () => {
+    const { session, progress, ctx } = setup({ companions: [makeNpc('chen')] });
+    const r = reduce(
+      session,
+      {
+        kind: 'execute_action',
+        action_id: 'chat',
+        location_id: 'lib',
+        companion_character_ids: ['hero'],
+      },
+      { ...ctx, progress },
+    );
+    expect(r.ok).toBe(false);
+    if (!r.ok) expect(r.error.code).toBe('invalid_intent');
+  });
+
+  test('rejects duplicate companion ids', () => {
+    const { session, progress, ctx } = setup({ companions: [makeNpc('chen')] });
+    const r = reduce(
+      session,
+      {
+        kind: 'execute_action',
+        action_id: 'chat',
+        location_id: 'lib',
+        companion_character_ids: ['chen', 'chen'],
+      },
+      { ...ctx, progress },
+    );
+    expect(r.ok).toBe(false);
+    if (!r.ok) expect(r.error.code).toBe('invalid_intent');
+  });
+
+  test('rejects companion failing availability', () => {
+    const chen: Character = {
+      ...makeNpc('chen'),
+      availability: { type: 'flag_set', flag: 'unlocked' },
+    };
+    const { session, progress, ctx } = setup({ companions: [chen] });
+    const r = reduce(
+      session,
+      {
+        kind: 'execute_action',
+        action_id: 'chat',
+        location_id: 'lib',
+        companion_character_ids: ['chen'],
+      },
+      { ...ctx, progress },
+    );
+    expect(r.ok).toBe(false);
+    if (!r.ok) {
+      expect(r.error.code).toBe('condition_failed');
+      if (r.error.code === 'condition_failed') {
+        expect(r.error.condition_path).toBe('character.availability:chen');
+      }
+    }
+  });
+
+  test('accepts valid companion ids', () => {
+    const { session, progress, ctx } = setup({ companions: [makeNpc('chen')] });
+    const r = reduce(
+      session,
+      {
+        kind: 'execute_action',
+        action_id: 'chat',
+        location_id: 'lib',
+        companion_character_ids: ['chen'],
+      },
+      { ...ctx, progress },
+    );
+    expect(r.ok).toBe(true);
+  });
+});
+
+describe('universe_completion update at run end', () => {
+  test('resolveRunEnd recomputes universe_completion totals + unlocks', () => {
+    const characters = new Map<string, Character>();
+    characters.set('hero', makeProtagonist());
+    const locations = new Map<string, Location>();
+    locations.set('lib', makeLocation('lib', ['rest']));
+    const actions = new Map<string, Action>();
+    actions.set('rest', makeAction('rest', { resource_costs: { time: 1 } }));
+    const endings = new Map<string, Ending>();
+    const fallback: Ending = {
+      id: 'fallback',
+      name: 'Fallback',
+      description: '',
+      trigger: { type: 'and', conditions: [] },
+      priority: 0,
+    };
+    const second: Ending = {
+      id: 'rare',
+      name: 'Rare',
+      description: '',
+      trigger: { type: 'flag_set', flag: 'never_set' },
+      priority: 10,
+    };
+    endings.set('fallback', fallback);
+    endings.set('rare', second);
+
+    const universe = makeUniverse({ turn: { ...makeUniverse().turn, total_turns: 1 } });
+    const ctx: ReducerContext = {
+      universe,
+      content: makeContent({ characters, locations, actions, endings }),
+      progress: makeFreshProgress(universe.id),
+      content_snapshot_hash: 'h',
+    };
+    let session: SessionState = startNewRun();
+    let progress = ctx.progress;
+    for (const intent of [
+      { kind: 'select_protagonist' as const, protagonist_id: 'hero' },
+      { kind: 'select_items' as const, item_ids: [] },
+      { kind: 'confirm_departure' as const, initial_rng_seed: 1 },
+      { kind: 'end_turn' as const },
+    ]) {
+      const r = reduce(session, intent, { ...ctx, progress });
+      if (!r.ok) throw new Error(`setup ${intent.kind}: ${JSON.stringify(r.error)}`);
+      session = r.session;
+      progress = r.progress;
+    }
+    expect(session.kind).toBe('run_ended');
+    const uc = progress.universe_completion[universe.id];
+    expect(uc).toBeDefined();
+    if (!uc) return;
+    expect(uc.total_endings).toBe(2);
+    expect(uc.unlocked_endings).toContain('fallback');
+    expect(uc.total_items).toBe(0);
+    expect(uc.total_achievements).toBe(0);
   });
 });

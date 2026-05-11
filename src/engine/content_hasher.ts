@@ -1,9 +1,10 @@
 /**
- * Content snapshot hashing — deterministic SHA-256 of canonical content JSON.
- * Used to anchor RunState/RunHistoryEntry to a specific content version for replay validation.
+ * Content snapshot hashing — deterministic SHA-256 of canonical (Universe + ContentLibrary) JSON.
+ * Used to anchor RunState/RunHistoryEntry to a specific content+universe version for replay validation.
  */
 
 import type { ContentLibrary } from '../types/content';
+import type { Universe } from '../types/universe';
 
 /** Serialize a Map<string, T> as a sorted-key plain object for canonicalization. */
 function mapToObject<T>(m: Map<string, T>): Record<string, T> {
@@ -36,9 +37,16 @@ export function canonicalize(value: unknown): string {
   return `{${entries.join(',')}}`;
 }
 
-/** Compute SHA-256 hex digest of canonical ContentLibrary serialization. */
-export async function hashContentLibrary(content: ContentLibrary): Promise<string> {
-  const canonical = canonicalize(serializeContent(content));
+/**
+ * Compute SHA-256 hex digest of canonical (Universe + ContentLibrary) serialization.
+ * Universe is included so changes to turn count, phases, resources, personality, themes,
+ * starting_location, setup steps, or constants invalidate replay snapshots.
+ */
+export async function hashContentSnapshot(
+  universe: Universe,
+  content: ContentLibrary,
+): Promise<string> {
+  const canonical = canonicalize({ universe, content: serializeContent(content) });
   return await sha256Hex(canonical);
 }
 

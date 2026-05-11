@@ -1,6 +1,7 @@
 import { describe, expect, test } from 'bun:test';
-import { canonicalize, hashContentLibrary, sha256Hex } from '../src/engine/content_hasher';
+import { canonicalize, hashContentSnapshot, sha256Hex } from '../src/engine/content_hasher';
 import type { ContentLibrary } from '../src/types/content';
+import type { Universe } from '../src/types/universe';
 
 describe('canonicalize', () => {
   test('primitives', () => {
@@ -53,7 +54,7 @@ describe('sha256Hex', () => {
   });
 });
 
-describe('hashContentLibrary', () => {
+describe('hashContentSnapshot', () => {
   function emptyLibrary(): ContentLibrary {
     return {
       events: new Map(),
@@ -67,9 +68,37 @@ describe('hashContentLibrary', () => {
     };
   }
 
-  test('empty library has stable hash', async () => {
-    const h1 = await hashContentLibrary(emptyLibrary());
-    const h2 = await hashContentLibrary(emptyLibrary());
+  function minimalUniverse(): Universe {
+    return {
+      id: 'test',
+      name: 'Test',
+      description: '',
+      schema_version: 1,
+      content_version: 1,
+      turn: {
+        unit_label: 'day',
+        total_turns: 3,
+        default_phase: { id: 'g', name: 'General' },
+        phase_markers: [],
+      },
+      personality_dimensions: [],
+      skill_types: [],
+      reputation_circles: [],
+      resource_types: [],
+      constants: {
+        personality_resistance_along: 0.7,
+        personality_resistance_against: 0.95,
+      },
+      pre_run_setup_steps: [],
+      starting_location_id: 'start',
+      descriptors: { skill: [], relationship: [], reputation: [] },
+      themes: { default: { id: 'default', display_name: 'Default', tokens: {} } },
+    };
+  }
+
+  test('empty snapshot has stable hash', async () => {
+    const h1 = await hashContentSnapshot(minimalUniverse(), emptyLibrary());
+    const h2 = await hashContentSnapshot(minimalUniverse(), emptyLibrary());
     expect(h1).toBe(h2);
   });
 
@@ -86,8 +115,8 @@ describe('hashContentLibrary', () => {
     // biome-ignore lint/suspicious/noExplicitAny: test fixture
     lib2.events.set('a', { id: 'a' } as any);
 
-    const h1 = await hashContentLibrary(lib1);
-    const h2 = await hashContentLibrary(lib2);
+    const h1 = await hashContentSnapshot(minimalUniverse(), lib1);
+    const h2 = await hashContentSnapshot(minimalUniverse(), lib2);
     expect(h1).toBe(h2);
   });
 
@@ -100,8 +129,28 @@ describe('hashContentLibrary', () => {
     // biome-ignore lint/suspicious/noExplicitAny: test fixture
     lib2.events.set('b', { id: 'b' } as any);
 
-    const h1 = await hashContentLibrary(lib1);
-    const h2 = await hashContentLibrary(lib2);
+    const h1 = await hashContentSnapshot(minimalUniverse(), lib1);
+    const h2 = await hashContentSnapshot(minimalUniverse(), lib2);
+    expect(h1).not.toBe(h2);
+  });
+
+  test('different universe produces different hash even with same content', async () => {
+    const u1 = minimalUniverse();
+    const u2 = { ...minimalUniverse(), turn: { ...minimalUniverse().turn, total_turns: 5 } };
+    const lib = emptyLibrary();
+
+    const h1 = await hashContentSnapshot(u1, lib);
+    const h2 = await hashContentSnapshot(u2, lib);
+    expect(h1).not.toBe(h2);
+  });
+
+  test('changing starting_location_id changes hash', async () => {
+    const u1 = minimalUniverse();
+    const u2 = { ...minimalUniverse(), starting_location_id: 'other' };
+    const lib = emptyLibrary();
+
+    const h1 = await hashContentSnapshot(u1, lib);
+    const h2 = await hashContentSnapshot(u2, lib);
     expect(h1).not.toBe(h2);
   });
 });

@@ -16,7 +16,8 @@ import type { Item } from '../types/item';
 import type { Location } from '../types/location';
 import type { Shop } from '../types/shop';
 import type { Universe } from '../types/universe';
-import { hashContentLibrary } from './content_hasher';
+import { hashContentSnapshot } from './content_hasher';
+import { type LintOptions, lintContent } from './content_lint';
 
 export interface LoadDiagnostic {
   severity: 'error' | 'warning';
@@ -100,7 +101,17 @@ function loadAndValidate<T>(
  *   contentDir/endings/*.json
  *   contentDir/shops/*.json
  */
-export async function loadContent(contentDir: string): Promise<LoadResult> {
+export interface LoadOptions {
+  /** Run deep content lint after basic load. Default true. */
+  deepLint?: boolean;
+  /** Forwarded to lintContent. */
+  lint?: LintOptions;
+}
+
+export async function loadContent(
+  contentDir: string,
+  options: LoadOptions = {},
+): Promise<LoadResult> {
   const diagnostics: LoadDiagnostic[] = [];
 
   // Universe (singleton)
@@ -168,7 +179,12 @@ export async function loadContent(contentDir: string): Promise<LoadResult> {
   // Cross-reference checks
   crossRefCheck(universe, content, diagnostics);
 
-  const contentSnapshotHash = await hashContentLibrary(content);
+  // Deep lint (recursive id refs, gating rules, naming, shop checks, optional asset checks).
+  if (options.deepLint !== false) {
+    diagnostics.push(...lintContent(universe, content, options.lint ?? {}));
+  }
+
+  const contentSnapshotHash = await hashContentSnapshot(universe, content);
   return { universe, content, contentSnapshotHash, diagnostics };
 }
 

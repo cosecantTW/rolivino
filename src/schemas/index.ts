@@ -263,18 +263,6 @@ export const Location = z.object({
   shop_id: z.string().optional(),
 });
 
-export const Action = z.object({
-  id: z.string(),
-  label: LocalizedString,
-  description: LocalizedString.optional(),
-  availability: Condition.optional(),
-  resource_costs: z.record(z.string(), z.number()).optional(),
-  effects: z.array(Effect).optional(),
-  prompts_companion: z.boolean().optional(),
-  max_per_turn: z.number().optional(),
-  tags: z.array(z.string()).optional(),
-});
-
 const Scene = z.object({
   speaker: z.string().optional(),
   text: LocalizedString,
@@ -282,6 +270,21 @@ const Scene = z.object({
   background_override: z.string().optional(),
   portrait_alt: LocalizedString.optional(),
   background_alt: LocalizedString.optional(),
+});
+
+export const Action = z.object({
+  id: z.string(),
+  label: LocalizedString,
+  description: LocalizedString.optional(),
+  availability: Condition.optional(),
+  effect_hint: LocalizedString.optional(),
+  unavailable_hint: LocalizedString.optional(),
+  resource_costs: z.record(z.string(), z.number()).optional(),
+  effects: z.array(Effect).optional(),
+  result_scenes: z.array(Scene).optional(),
+  prompts_companion: z.boolean().optional(),
+  max_per_turn: z.number().optional(),
+  tags: z.array(z.string()).optional(),
 });
 
 const Choice = z.object({
