@@ -380,9 +380,14 @@ a {
   margin: 4px 0 0;
 }
 
-/* Scope to the primary depart button only; secondary back button inside .rl-confirm
-   sits in a nested wrapper and should inherit normal button styling. */
-.rl-confirm > button {
+.rl-confirm__actions {
+  display: flex;
+  justify-content: center;
+  gap: 12px;
+  margin-top: 18px;
+}
+
+.rl-confirm__actions button:last-child {
   font-size: 1.1rem;
   padding: 0.9em 2em;
   background: var(--rolivino-color-accent);
@@ -390,7 +395,7 @@ a {
   border-color: var(--rolivino-color-accent);
 }
 
-.rl-confirm > button:hover:not(:disabled) {
+.rl-confirm__actions button:last-child:hover:not(:disabled) {
   filter: brightness(1.1);
 }
 
@@ -490,11 +495,12 @@ a {
 }
 
 .rl-menu-top-right__button {
-  width: 40px;
-  height: 40px;
+  width: 52px;
+  height: 52px;
   display: inline-flex;
   align-items: center;
   justify-content: center;
+  padding: 0;
   background: rgba(8, 10, 16, 0.62);
   backdrop-filter: blur(14px) saturate(1.1);
   color: #f4f4f5;
@@ -506,6 +512,11 @@ a {
     background 120ms ease;
 }
 
+.rl-menu-top-right__button svg {
+  width: 28px;
+  height: 28px;
+}
+
 .rl-menu-top-right__button:hover {
   border-color: var(--rolivino-color-accent);
   background: rgba(20, 24, 36, 0.75);
@@ -513,7 +524,7 @@ a {
 
 .rl-menu-top-right__dropdown {
   position: absolute;
-  top: 48px;
+  top: 60px;
   right: 0;
   min-width: 200px;
   padding: 6px;
@@ -551,8 +562,8 @@ a {
   display: flex;
   gap: 14px;
   align-items: center;
-  min-width: 280px;
-  max-width: 420px;
+  min-width: 430px;
+  max-width: min(560px, calc(100vw - 36px));
 }
 
 .rl-resource-panel__portrait {
@@ -580,10 +591,9 @@ a {
 .rl-resource-panel__bars {
   flex: 1;
   display: grid;
-  /* Three columns drive every row so labels, tracks, and values line up across rows. */
-  grid-template-columns: 4.5em 1fr auto;
-  column-gap: 10px;
-  row-gap: 6px;
+  grid-template-columns: minmax(4.5em, auto) minmax(220px, 1fr);
+  column-gap: 12px;
+  row-gap: 8px;
   align-items: center;
   font-size: 0.85rem;
   min-width: 0;
@@ -601,26 +611,47 @@ a {
 
 .rl-resource-bar__track {
   position: relative;
-  height: 8px;
+  height: 22px;
   background: rgba(255, 255, 255, 0.1);
   border-radius: 999px;
   overflow: hidden;
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  box-shadow: inset 0 1px 3px rgba(0, 0, 0, 0.35);
 }
 
 .rl-resource-bar__fill {
   position: absolute;
   inset: 0;
   width: var(--fill, 0%);
-  background: linear-gradient(90deg, var(--rolivino-color-accent), #fbbf24);
+  background: linear-gradient(
+    90deg,
+    var(--resource-color, var(--rolivino-color-accent)),
+    #ffffff55
+  );
   border-radius: 999px;
   transition: width 220ms ease;
 }
 
 .rl-resource-bar__value {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
   font-variant-numeric: tabular-nums;
   font-size: 0.8rem;
+  font-weight: 700;
   white-space: nowrap;
-  opacity: 0.92;
+  color: #f8fafc;
+  text-shadow: 0 1px 2px rgba(0, 0, 0, 0.75);
+}
+
+.rl-resource-bar__track--unbounded {
+  background: color-mix(
+    in srgb,
+    var(--resource-color, var(--rolivino-color-accent)) 28%,
+    rgba(8, 10, 16, 0.7)
+  );
 }
 
 .rl-action-panel {
@@ -970,9 +1001,9 @@ a {
   border: 1px solid rgba(255, 255, 255, 0.18);
   border-radius: var(--rolivino-radius-lg);
   padding: 24px;
-  max-width: 520px;
+  max-width: 640px;
   width: 100%;
-  max-height: 80%;
+  max-height: min(720px, calc(100% - 48px));
   overflow-y: auto;
   box-shadow: var(--rolivino-shadow-lg);
   color: #f4f4f5;
@@ -985,7 +1016,24 @@ a {
 }
 
 .rl-modal__footer {
-  margin-top: 16px;
+  position: sticky;
+  bottom: -24px;
+  margin: 16px -24px -24px;
+  padding: 14px 24px;
   display: flex;
   justify-content: flex-end;
+  background: rgba(20, 24, 36, 0.96);
+  border-top: 1px solid rgba(255, 255, 255, 0.12);
+}
+
+.rl-companion-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(160px, 1fr));
+  gap: 10px;
+}
+
+.rl-companion-card {
+  min-height: 72px;
+  display: flex;
+  align-items: center;
 }

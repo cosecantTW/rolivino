@@ -93,6 +93,7 @@ function UniverseRunner({
           session={engine.session}
           progress={engine.progress}
           dispatch={engine.dispatch}
+          onCancel={() => engine.dispatch({ kind: 'abandon_run' })}
         />
       </>
     );

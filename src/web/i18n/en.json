@@ -12,6 +12,7 @@
   "menu.back": "Back",
 
   "common.continue": "Continue",
+  "common.cancel": "Cancel",
   "common.loading": "Loading…",
   "common.error.fetch": "Failed to load content: {message}",
   "common.error.unknown": "An unexpected error occurred",
@@ -42,6 +43,7 @@
   "in_run.menu.abandon": "Abandon this run",
   "in_run.menu.save_and_exit": "Save and exit (coming soon)",
   "in_run.end_turn": "End turn",
+  "in_run.turn_transition.body": "You leave {place}, return to a safe room, and sleep through the night. Morning comes: turn {turn}.",
   "in_run.dialog.advance": "Click to continue…",
   "in_run.action.unavailable": "Not available right now",
   "in_run.action.insufficient": "Not enough {resource} (need {need}, have {have})",

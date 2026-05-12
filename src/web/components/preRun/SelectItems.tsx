@@ -10,9 +10,10 @@ interface Props {
   availableItems: Item[];
   onConfirm: (itemIds: string[]) => void;
   onBack?: () => void;
+  onCancel: () => void;
 }
 
-export function SelectItems({ step, availableItems, onConfirm, onBack }: Props) {
+export function SelectItems({ step, availableItems, onConfirm, onBack, onCancel }: Props) {
   const { t, loc } = useI18n();
   const [selected, setSelected] = useState<string[]>([]);
 
@@ -42,7 +43,9 @@ export function SelectItems({ step, availableItems, onConfirm, onBack }: Props) 
               {t('menu.back')}
             </button>
           ) : (
-            <span />
+            <button type="button" onClick={onCancel}>
+              {t('common.cancel')}
+            </button>
           )}
           <button type="button" onClick={() => onConfirm([])}>
             {t('common.continue')}
@@ -79,7 +82,9 @@ export function SelectItems({ step, availableItems, onConfirm, onBack }: Props) 
             {t('menu.back')}
           </button>
         ) : (
-          <span />
+          <button type="button" onClick={onCancel}>
+            {t('common.cancel')}
+          </button>
         )}
         <span className="rl-step__hint">
           {t('prerun.items.selected', { count: selected.length, max: step.max_slots })}

@@ -146,6 +146,7 @@ PreRunEffect 是 Effect 的子集，限制為 mutation 不依賴 in-run state �
 2. Reset turn-scoped state:
    - last_action_id = undefined
    - current_action_companion_ids = undefined
+   - current_location_id = universe.starting_location_id（新的一天從安全/起始地點開始）
    - per-action max_per_turn 計數器歸零
    - 移除所有 expires_at_turn_end < current_turn 的 resource_modifiers
 3. Refresh resources（每個 ResourceType）：
@@ -163,6 +164,8 @@ PreRunEffect 是 Effect 的子集，限制為 mutation 不依賴 in-run state �
    sort by event id 字典序
    for each event in order:
      fire it（state 套用後再 fire 下一個）
+     同一次 forced scan 中，每個 event id 最多 fire 一次；若 trigger 仍維持 true，
+     也不會在同一輪 scan 內重複套用 outcomes
      IF event 含 choices:
        set ongoing_event = { event_id }
        **abandon 整個 forced scan**（剩餘 candidates 不 fire）
@@ -304,6 +307,7 @@ PreRunEffect 是 Effect 的子集，限制為 mutation 不依賴 in-run state �
   1. 顯示 turn-end 結算 UI（前端 render；engine 把 deferred_notifications 給 UI）
   2. UI 確認後（隱式繼續）：
      - 清 deferred_notifications
+     - current_location_id 重設為 universe.starting_location_id
      - Autosave SessionState
      - 進入 turn-start sequence（current_turn + 1）
 

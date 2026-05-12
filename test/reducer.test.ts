@@ -308,6 +308,50 @@ describe('execute_action', () => {
 });
 
 describe('event firing + select_choice', () => {
+  test('forced scan fires each still-eligible forced event at most once per scan', () => {
+    const events = new Map<string, Event>();
+    events.set(
+      'ev_always',
+      makeEvent({
+        id: 'ev_always',
+        forced: true,
+        trigger: { type: 'and', conditions: [] },
+        outcomes: [{ kind: 'skill_add', skill_id: 'academic', amount: 1 }],
+      }),
+    );
+
+    const content = makeContent({ events });
+    content.characters.set('hero', makeProtagonist());
+    content.locations.set('lib', makeLocation('lib', []));
+
+    const universe = makeUniverse();
+    const ctx: ReducerContext = {
+      universe,
+      content,
+      progress: makeFreshProgress(universe.id),
+      content_snapshot_hash: 'h',
+    };
+
+    let session: SessionState = startNewRun();
+    let progress = ctx.progress;
+    for (const intent of [
+      { kind: 'select_protagonist' as const, protagonist_id: 'hero' },
+      { kind: 'select_items' as const, item_ids: [] },
+      { kind: 'confirm_departure' as const, initial_rng_seed: 1 },
+    ]) {
+      const r = reduce(session, intent, { ...ctx, progress });
+      if (!r.ok) throw new Error('setup failed');
+      session = r.session;
+      progress = r.progress;
+    }
+
+    expect(session.kind).toBe('in_run');
+    if (session.kind === 'in_run') {
+      expect(session.run.event_log.filter((e) => e.event_id === 'ev_always')).toHaveLength(1);
+      expect(session.run.skills.academic).toBe(1);
+    }
+  });
+
   test('natural event with probability 1 fires after action; choice resolves', () => {
     const events = new Map<string, Event>();
     events.set(
@@ -390,6 +434,43 @@ describe('event firing + select_choice', () => {
 });
 
 describe('end_turn + run-end', () => {
+  test('end_turn advances into the next day at starting_location_id', () => {
+    const content = makeContent();
+    content.characters.set('hero', makeProtagonist());
+    content.locations.set('lib', makeLocation('lib', []));
+    content.locations.set('forest', makeLocation('forest', []));
+
+    const universe = makeUniverse({ starting_location_id: 'lib' });
+    const ctx: ReducerContext = {
+      universe,
+      content,
+      progress: makeFreshProgress(universe.id),
+      content_snapshot_hash: 'h',
+    };
+
+    let session: SessionState = startNewRun();
+    let progress = ctx.progress;
+    for (const intent of [
+      { kind: 'select_protagonist' as const, protagonist_id: 'hero' },
+      { kind: 'select_items' as const, item_ids: [] },
+      { kind: 'confirm_departure' as const, initial_rng_seed: 1 },
+    ]) {
+      const r = reduce(session, intent, { ...ctx, progress });
+      if (!r.ok) throw new Error('setup');
+      session = r.session;
+      progress = r.progress;
+    }
+    if (session.kind !== 'in_run') throw new Error('not in_run');
+    session = { ...session, run: { ...session.run, current_location_id: 'forest' } };
+
+    const r = reduce(session, { kind: 'end_turn' }, { ...ctx, progress });
+    expect(r.ok).toBe(true);
+    if (r.ok && r.session.kind === 'in_run') {
+      expect(r.session.run.current_turn).toBe(2);
+      expect(r.session.run.current_location_id).toBe('lib');
+    }
+  });
+
   test('end_turn advances; last turn end -> run_ended', () => {
     const endings = new Map<string, Ending>();
     endings.set('ending_default', {

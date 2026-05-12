@@ -222,6 +222,15 @@ function crossRefCheck(
         });
       }
     }
+    for (const conn of loc.connections ?? []) {
+      if (!locationIds.has(conn.to_location_id)) {
+        diagnostics.push({
+          severity: 'error',
+          source: `locations/${loc.id}.json`,
+          message: `connections references unknown location "${conn.to_location_id}"`,
+        });
+      }
+    }
     if (loc.shop_id && !shopIds.has(loc.shop_id)) {
       diagnostics.push({
         severity: 'error',

@@ -8,9 +8,16 @@ interface Props {
   protagonists: Character[];
   defaultId?: string;
   onConfirm: (protagonistId: string) => void;
+  onCancel: () => void;
 }
 
-export function SelectProtagonist({ universeId, protagonists, defaultId, onConfirm }: Props) {
+export function SelectProtagonist({
+  universeId,
+  protagonists,
+  defaultId,
+  onConfirm,
+  onCancel,
+}: Props) {
   const { t, loc } = useI18n();
   const [selected, setSelected] = useState<string | undefined>(defaultId ?? protagonists[0]?.id);
   return (
@@ -44,6 +51,9 @@ export function SelectProtagonist({ universeId, protagonists, defaultId, onConfi
         ))}
       </div>
       <div className="rl-step__footer">
+        <button type="button" onClick={onCancel}>
+          {t('common.cancel')}
+        </button>
         <span className="rl-step__hint">{t('prerun.protagonist.hint')}</span>
         <button type="button" disabled={!selected} onClick={() => selected && onConfirm(selected)}>
           {t('common.continue')}

@@ -152,12 +152,16 @@ function scanForcedEvents(
 ): FireResult {
   let s = state;
   let p = progress;
+  const firedInScan = new Set<string>();
   // Re-eval candidates after each fire because state changes may add/remove eligibility.
   for (let i = 0; i < 1000; i++) {
-    const candidates = eligibleEvents(buildConditionContext(s, p, ctx), { forcedOnly: true });
+    const candidates = eligibleEvents(buildConditionContext(s, p, ctx), {
+      forcedOnly: true,
+    }).filter((event) => !firedInScan.has(event.id));
     if (candidates.length === 0) break;
     const event = candidates[0];
     if (!event) break;
+    firedInScan.add(event.id);
     const r = fireEvent(s, p, event, ctx);
     s = r.state;
     p = r.progress;
@@ -984,6 +988,7 @@ function handleEndTurn(
   let s: RunState = {
     ...run,
     current_turn: run.current_turn + 1,
+    current_location_id: ctx.universe.starting_location_id,
     deferred_notifications: [],
   };
   let p = ctx.progress;

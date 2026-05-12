@@ -1,5 +1,9 @@
 import { describe, expect, test } from 'bun:test';
+import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
 import { lintContent } from '../src/engine/content_lint';
+import { loadContent } from '../src/engine/content_loader';
 import type { Achievement } from '../src/types/achievement';
 import type { Action } from '../src/types/action';
 import type { Character } from '../src/types/character';
@@ -136,6 +140,49 @@ describe('lintContent — recursive id reference checks', () => {
 
     const diags = lintContent(makeUniverse(), content);
     expect(diags.filter((d) => d.severity === 'error')).toHaveLength(0);
+  });
+});
+
+describe('loadContent — location connection validation', () => {
+  test('unknown connection target surfaces an error diagnostic', async () => {
+    const dir = mkdtempSync(join(tmpdir(), 'rolivino-connection-lint-'));
+    try {
+      mkdirSync(join(dir, 'characters'));
+      mkdirSync(join(dir, 'locations'));
+      writeFileSync(
+        join(dir, 'universe.json'),
+        JSON.stringify(makeUniverse({ starting_location_id: 'lib' })),
+      );
+      writeFileSync(
+        join(dir, 'characters', 'hero.json'),
+        JSON.stringify({
+          id: 'hero',
+          display_name: 'Hero',
+          short_description: '',
+          is_protagonist: true,
+          portraits: { neutral: 'hero.png' },
+        }),
+      );
+      writeFileSync(
+        join(dir, 'locations', 'lib.json'),
+        JSON.stringify({
+          id: 'lib',
+          name: 'Library',
+          background_image: 'lib.png',
+          available_action_ids: [],
+          connections: [{ to_location_id: 'ghost', button_position: { x: 0.5, y: 0.5 } }],
+        }),
+      );
+
+      const loaded = await loadContent(dir);
+      expect(
+        loaded.diagnostics.some(
+          (d) => d.severity === 'error' && d.message.includes('unknown location "ghost"'),
+        ),
+      ).toBe(true);
+    } finally {
+      rmSync(dir, { recursive: true, force: true });
+    }
   });
 });
 

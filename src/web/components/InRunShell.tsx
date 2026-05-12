@@ -21,6 +21,7 @@ import type { Choice, Event, Scene } from '../../types/event';
 import type { Intent, ReducerResult, SessionState } from '../../types/intent';
 import type { PlayerProgress } from '../../types/progress';
 import type { UniverseBundle } from '../api';
+import { useI18n } from '../i18n';
 import { ActionPanel } from './inRun/ActionPanel';
 import { CompanionPicker } from './inRun/CompanionPicker';
 import { DialogBox } from './inRun/DialogBox';
@@ -41,11 +42,12 @@ interface Props {
 interface ActiveDialog {
   scenes: readonly Scene[];
   index: number;
-  source: 'event' | 'action_result';
+  source: 'event' | 'action_result' | 'turn_transition';
   eventId?: string;
 }
 
 export function InRunShell({ bundle, session, progress, dispatch, onAbandon }: Props) {
+  const { t, loc } = useI18n();
   const run = session.run;
   const currentLocation = bundle.content.locations.get(run.current_location_id);
 
@@ -76,7 +78,7 @@ export function InRunShell({ bundle, session, progress, dispatch, onAbandon }: P
     setDialog((d) => {
       if (!d) return null;
       if (d.index < d.scenes.length - 1) return { ...d, index: d.index + 1 };
-      if (d.source === 'action_result') return null;
+      if (d.source === 'action_result' || d.source === 'turn_transition') return null;
       return d;
     });
   }
@@ -117,7 +119,29 @@ export function InRunShell({ bundle, session, progress, dispatch, onAbandon }: P
 
   function handleEndTurn() {
     if (dialog || pendingAction) return;
-    dispatch({ kind: 'end_turn' });
+    const fromLocationName = loc(currentLocation?.name, run.current_location_id);
+    const oldTurn = run.current_turn;
+    const result = dispatch({ kind: 'end_turn' });
+    if (
+      result.ok &&
+      result.session.kind === 'in_run' &&
+      !result.session.run.ongoing_event &&
+      result.session.run.current_turn > oldTurn
+    ) {
+      setDialog({
+        source: 'turn_transition',
+        index: 0,
+        scenes: [
+          {
+            speaker: 'narrator',
+            text: t('in_run.turn_transition.body', {
+              place: fromLocationName,
+              turn: result.session.run.current_turn,
+            }),
+          },
+        ],
+      });
+    }
   }
 
   const currentScene = dialog ? dialog.scenes[dialog.index] : undefined;

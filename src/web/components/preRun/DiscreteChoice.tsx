@@ -8,9 +8,10 @@ interface Props {
   step: DiscreteStep;
   onConfirm: (optionId: string) => void;
   onBack?: () => void;
+  onCancel: () => void;
 }
 
-export function DiscreteChoice({ step, onConfirm, onBack }: Props) {
+export function DiscreteChoice({ step, onConfirm, onBack, onCancel }: Props) {
   const { t, loc } = useI18n();
   const [selected, setSelected] = useState<string | undefined>(step.options[0]?.id);
   return (
@@ -40,7 +41,9 @@ export function DiscreteChoice({ step, onConfirm, onBack }: Props) {
             {t('menu.back')}
           </button>
         ) : (
-          <span />
+          <button type="button" onClick={onCancel}>
+            {t('common.cancel')}
+          </button>
         )}
         <button type="button" disabled={!selected} onClick={() => selected && onConfirm(selected)}>
           {t('common.continue')}

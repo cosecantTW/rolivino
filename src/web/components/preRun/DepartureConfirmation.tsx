@@ -12,6 +12,7 @@ interface Props {
   selectedItemIds: string[];
   onConfirm: () => void;
   onBack?: () => void;
+  onCancel: () => void;
 }
 
 export function DepartureConfirmation({
@@ -22,6 +23,7 @@ export function DepartureConfirmation({
   selectedItemIds,
   onConfirm,
   onBack,
+  onCancel,
 }: Props) {
   const { t, loc } = useI18n();
 
@@ -60,16 +62,20 @@ export function DepartureConfirmation({
           <dt>{t('prerun.depart.items')}</dt>
           <dd>{itemNames.length === 0 ? t('prerun.depart.items_none') : itemNames.join(' · ')}</dd>
         </dl>
-        <button type="button" onClick={onConfirm}>
-          {t('prerun.depart.button')}
-        </button>
-        {onBack && (
-          <div style={{ marginTop: 14 }}>
+        <div className="rl-confirm__actions">
+          {onBack ? (
             <button type="button" onClick={onBack} style={{ background: 'transparent' }}>
               {t('menu.back')}
             </button>
-          </div>
-        )}
+          ) : (
+            <button type="button" onClick={onCancel} style={{ background: 'transparent' }}>
+              {t('common.cancel')}
+            </button>
+          )}
+          <button type="button" onClick={onConfirm}>
+            {t('prerun.depart.button')}
+          </button>
+        </div>
       </div>
     </div>
   );

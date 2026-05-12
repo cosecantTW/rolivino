@@ -12,6 +12,7 @@
   "menu.back": "もどる",
 
   "common.continue": "つづける",
+  "common.cancel": "キャンセル",
   "common.loading": "読み込み中…",
   "common.error.fetch": "コンテンツの読み込みに失敗しました：{message}",
   "common.error.unknown": "予期しないエラーが発生しました",
@@ -42,6 +43,7 @@
   "in_run.menu.abandon": "このランを放棄",
   "in_run.menu.save_and_exit": "セーブして終了（未対応）",
   "in_run.end_turn": "ターン終了",
+  "in_run.turn_transition.body": "あなたは「{place}」を離れ、安全な部屋に戻って眠る。夜が明け、朝が来た：{turn}ターン目。",
   "in_run.dialog.advance": "クリックで進む…",
   "in_run.action.unavailable": "今は実行できません",
   "in_run.action.insufficient": "{resource} が足りません（必要 {need}、現在 {have}）",

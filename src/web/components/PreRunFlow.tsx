@@ -15,9 +15,10 @@ interface Props {
   session: Extract<SessionState, { kind: 'pre_run' }>;
   progress: PlayerProgress;
   dispatch: (intent: Intent) => void;
+  onCancel: () => void;
 }
 
-export function PreRunFlow({ bundle, session, progress, dispatch }: Props) {
+export function PreRunFlow({ bundle, session, progress, dispatch, onCancel }: Props) {
   const { t } = useI18n();
   const steps = bundle.universe.pre_run_setup_steps;
   const [stepIndex, setStepIndex] = useState(0);
@@ -55,6 +56,7 @@ export function PreRunFlow({ bundle, session, progress, dispatch }: Props) {
         universeId={bundle.manifest.id}
         protagonists={protagonists}
         defaultId={session.selections.protagonist_id}
+        onCancel={onCancel}
         onConfirm={(id) => {
           dispatch({ kind: 'select_protagonist', protagonist_id: id });
           advance();
@@ -68,6 +70,7 @@ export function PreRunFlow({ bundle, session, progress, dispatch }: Props) {
       <DiscreteChoice
         step={step}
         onBack={stepIndex > 0 ? back : undefined}
+        onCancel={onCancel}
         onConfirm={(optionId) => {
           dispatch({ kind: 'select_discrete_option', step_id: step.step_id, option_id: optionId });
           advance();
@@ -87,6 +90,7 @@ export function PreRunFlow({ bundle, session, progress, dispatch }: Props) {
         step={step}
         availableItems={unlocked}
         onBack={stepIndex > 0 ? back : undefined}
+        onCancel={onCancel}
         onConfirm={(ids) => {
           dispatch({ kind: 'select_items', item_ids: ids });
           advance();
@@ -105,6 +109,7 @@ export function PreRunFlow({ bundle, session, progress, dispatch }: Props) {
         discreteChoices={session.selections.discrete_choices}
         selectedItemIds={session.selections.item_ids}
         onBack={stepIndex > 0 ? back : undefined}
+        onCancel={onCancel}
         onConfirm={() => {
           dispatch({ kind: 'confirm_departure', initial_rng_seed: generateInitialSeed() });
         }}

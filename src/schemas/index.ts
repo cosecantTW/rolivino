@@ -274,7 +274,7 @@ export const Location = z.object({
     .array(
       z.object({
         to_location_id: z.string(),
-        button_position: z.object({ x: z.number(), y: z.number() }),
+        button_position: z.object({ x: z.number().min(0).max(1), y: z.number().min(0).max(1) }),
         label: LocalizedString.optional(),
       }),
     )

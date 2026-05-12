@@ -56,25 +56,21 @@ export function CompanionPicker({ bundle, run, progress, action, onConfirm, onCa
         <p className="rl-action-list__desc" style={{ marginBottom: 12 }}>
           {t('in_run.companion.body', { action: loc(action.label) })}
         </p>
-        <div
-          className="rl-grid"
-          style={{ gridTemplateColumns: 'repeat(auto-fit, minmax(180px, 1fr))' }}
-        >
+        <div className="rl-companion-grid">
           <button
             key="__alone__"
             type="button"
-            className="rl-selectable"
+            className="rl-selectable rl-companion-card"
             data-selected={selectedId === undefined ? 'true' : 'false'}
             onClick={() => setSelectedId(undefined)}
           >
             <div className="rl-selectable__title">{t('in_run.companion.alone')}</div>
-            <div className="rl-selectable__desc">{t('in_run.companion.alone_desc')}</div>
           </button>
           {eligible.map((c) => (
             <button
               key={c.id}
               type="button"
-              className="rl-selectable"
+              className="rl-selectable rl-companion-card"
               data-selected={selectedId === c.id ? 'true' : 'false'}
               onClick={() => setSelectedId(c.id)}
             >
@@ -87,7 +83,6 @@ export function CompanionPicker({ bundle, run, progress, action, onConfirm, onCa
                 />
                 <div>
                   <div className="rl-selectable__title">{loc(c.display_name)}</div>
-                  <div className="rl-selectable__desc">{loc(c.short_description)}</div>
                 </div>
               </div>
             </button>

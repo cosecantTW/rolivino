@@ -12,6 +12,7 @@
   "menu.back": "返回",
 
   "common.continue": "繼續",
+  "common.cancel": "取消",
   "common.loading": "載入中…",
   "common.error.fetch": "無法載入內容：{message}",
   "common.error.unknown": "發生未預期錯誤",
@@ -42,6 +43,7 @@
   "in_run.menu.abandon": "放棄這輪遊戲",
   "in_run.menu.save_and_exit": "暫存並離開（暫未支援）",
   "in_run.end_turn": "結束此回合",
+  "in_run.turn_transition.body": "你離開「{place}」，回到安全的房間休息。夜晚過去，早晨到來：第 {turn} 回合。",
   "in_run.dialog.advance": "點擊繼續…",
   "in_run.action.unavailable": "目前無法進行此活動",
   "in_run.action.insufficient": "{resource} 不足（需要 {need}，僅有 {have}）",
