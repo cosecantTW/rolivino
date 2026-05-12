@@ -27,6 +27,19 @@
 - **Effort**: M
 - **Phases**: (a) shell + main menu + pre-run flow → (b) in-run HUD + map + action sub-menu → (c) event renderer（scenes + choices + portrait swap）→ (d) run-end ceremony + Codex 簡版
 
+### [P2] Silent forced/natural event playback in web UI
+- **What**: Forced events 沒帶 choices 時，engine 直接 apply outcomes 不 pause；目前 web UI 不會把 scenes 播給玩家看
+- **Why**: 即使沒有選項，叙事 scene（如 `ev_finale_reflection`）仍需呈現給玩家；否則玩家錯過叙事節拍
+- **How**: InRunShell 追蹤 `event_log` 增長，將新增的非-paused 事件依序排入 DialogBox 播放佇列（與 action.result_scenes 共用 transient 流）
+- **Effort**: S
+- **Note**: reducer 已正確發事件並寫 log；純前端工作
+
+### [P2] PNG → WebP optimize CLI
+- **What**: `bun run optimize:assets <universe-dir>` 把 PNG 轉 WebP（q=82/85，alpha 留 lossless）並在 pack 時驗 file-size 預算
+- **Why**: 目前 codex 出的 PNG 單張 2.5–3 MB，5+16+5 張一個 universe 即超 60 MB 首載
+- **Depends on**: 規格已凍結於 `docs/image_spec.md`（v0 Compression section）
+- **Effort**: S
+
 ### [P1] Schema migration registry 機制
 - **What**: `SaveLoader` 偵測 `schema_version` 不一致 → 查 migration registry → 套用 vN→vN+1 鏈式 migrators
 - **Why**: 內容更新後玩家舊存檔不能 break

@@ -179,6 +179,73 @@ When in doubt, prefer **lower-bound resolution** for faster iteration; an upgrad
 
 ---
 
+## Compression & file size
+
+The first codex pass returned uncompressed PNGs around 2.5–3 MB each. That is unacceptable for shipping — a full universe (5 backgrounds + 16 portraits + 5 icons) would push the first-load payload past 60 MB. Compress every asset before committing.
+
+### Target file sizes
+
+| Category | Format | Target | Max | Rationale |
+|---|---|---|---|---|
+| Background | WebP q=82 | 300–500 KB | 800 KB | Full-bleed, must look clean at 1920×1080 |
+| Portrait | WebP q=85 lossless-alpha | 200–400 KB | 600 KB | Alpha matters; subtle compression artefacts near hairline are very visible |
+| Icon | WebP q=85 or PNG-8 | 30–80 KB | 150 KB | Small dimensions; many can stay PNG-8 with a tight palette |
+
+### Conversion recipe
+
+WebP supports alpha and is lossy-by-default. Recommended one-shot from PNG:
+
+```bash
+# backgrounds (no alpha): plain lossy
+cwebp -q 82 -mt input.png -o output.webp
+
+# portraits (alpha): lossy RGB + lossless alpha (default for -q ≥ 80 in libwebp ≥ 1.3)
+cwebp -q 85 -alpha_q 100 -mt input.png -o output.webp
+
+# icons: try lossy first; fall back to PNG-8 if artefacts show on flat colour
+cwebp -q 85 -alpha_q 100 -mt input.png -o output.webp
+```
+
+`-mt` = multi-thread; speeds up batch runs. Add `-m 6` for the slowest (smallest) compression preset on final builds.
+
+Sanity check after conversion:
+
+- File size sits within the table above.
+- Open the output side-by-side with the source at 100% zoom; alpha edges and skin tones should not show banding or chroma bleed.
+- For backgrounds, check the dialog-safe area (bottom 25%) — JPEG/WebP block boundaries can produce visible squares against a dark gradient overlay.
+
+### When to downsample before compressing
+
+If the source render is significantly larger than the target resolution, downsample first using a high-quality filter (Lanczos / Mitchell). ImageMagick example:
+
+```bash
+magick input.png -filter Lanczos -resize 1920x1080 -strip resized.png
+cwebp -q 82 resized.png -o output.webp
+```
+
+Downsampling is preferred over relying on WebP to compress oversized sources — the encoder spends bits on detail the browser will throw away during CSS `background-size: cover`.
+
+### Path & content schema
+
+Filename extension is just a hint; the content schema references the path as-is. Update content JSON to point at the `.webp` extension when you convert:
+
+```jsonc
+// before
+{ "background_image": "assets/backgrounds/park.png" }
+// after
+{ "background_image": "assets/backgrounds/park.webp" }
+```
+
+The web server already serves WebP with the right MIME type (`image/webp`), so no server change is needed.
+
+### v1 contract
+
+- PNG accepted for first-pass iteration where compression is not yet wired into the AI pipeline.
+- WebP required before shipping any universe to a player-facing build.
+- A future `bun run optimize:assets` script will automate the PNG → WebP step and validate file-size budgets at pack time.
+
+---
+
 ## Open questions / future work
 
 - Animated portraits (Live2D / Spine) — out of scope for v1; flagged for v1.5+.
