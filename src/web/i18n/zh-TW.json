@@ -43,6 +43,10 @@
   "in_run.action.insufficient": "{resource} 不足（需要 {need}，僅有 {have}）",
   "in_run.action.max_per_turn": "此回合此活動已達上限",
   "in_run.action.empty": "這裡沒有可進行的活動。",
+  "in_run.companion.title": "選擇同伴",
+  "in_run.companion.body": "「{action}」可以邀人同行",
+  "in_run.companion.alone": "獨自進行",
+  "in_run.companion.alone_desc": "這次不找人。",
   "in_run.run_ended.title": "本輪結束",
   "in_run.run_ended.ending": "結局：{id}",
 

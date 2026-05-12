@@ -27,6 +27,7 @@ import type { PlayerProgress } from '../../types/progress';
 import type { UniverseBundle } from '../api';
 import { useI18n } from '../i18n';
 import { ActionMenu } from './inRun/ActionMenu';
+import { CompanionPicker } from './inRun/CompanionPicker';
 import { DialogBox } from './inRun/DialogBox';
 import { Hud } from './inRun/Hud';
 import { MapLayer } from './inRun/MapLayer';
@@ -52,28 +53,32 @@ export function InRunShell({ bundle, session, progress, dispatch, onMainMenu }: 
   const { t } = useI18n();
   const run = session.run;
 
-  // Modal state for action sub-menu.
+  // Modal state for action sub-menu and companion picker.
   const [pickedLocation, setPickedLocation] = useState<Location | null>(null);
+  const [pendingAction, setPendingAction] = useState<{
+    action: Action;
+    location: Location;
+  } | null>(null);
 
   // Active dialog playback (event or action result_scenes).
   const [dialog, setDialog] = useState<ActiveDialog | null>(null);
 
   // Sync dialog with engine-paused event whenever ongoing_event changes.
+  const ongoingEventId = run.ongoing_event?.event_id;
+  const events = bundle.content.events;
   useEffect(() => {
-    if (run.ongoing_event) {
-      const ev = bundle.content.events.get(run.ongoing_event.event_id);
+    if (ongoingEventId) {
+      const ev = events.get(ongoingEventId);
       if (ev && ev.scenes.length > 0) {
         setDialog({ scenes: ev.scenes, index: 0, source: 'event', eventId: ev.id });
       } else {
         setDialog(null);
       }
-    } else if (dialog?.source === 'event') {
-      // Event was resolved by select_choice; clear dialog.
-      setDialog(null);
+      return;
     }
-    // intentionally not including dialog in deps; we only react to engine paused state
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [run.ongoing_event?.event_id, bundle.content.events]);
+    // No ongoing event: clear only event-source dialog; leave action_result dialog alone.
+    setDialog((d) => (d && d.source === 'event' ? null : d));
+  }, [ongoingEventId, events]);
 
   const ongoingEvent: Event | undefined = run.ongoing_event
     ? bundle.content.events.get(run.ongoing_event.event_id)
@@ -107,20 +112,31 @@ export function InRunShell({ bundle, session, progress, dispatch, onMainMenu }: 
     setPickedLocation(loc);
   }
 
-  function handleActionPick(action: Action) {
-    if (!pickedLocation) return;
+  function executeAction(action: Action, location: Location, companionIds: string[]) {
     const result = dispatch({
       kind: 'execute_action',
       action_id: action.id,
-      location_id: pickedLocation.id,
+      location_id: location.id,
+      ...(companionIds.length > 0 ? { companion_character_ids: companionIds } : {}),
     });
     setPickedLocation(null);
+    setPendingAction(null);
     if (result.ok && action.result_scenes && action.result_scenes.length > 0) {
       // Only enqueue if engine didn't immediately pause on a new event (the event has priority).
       if (!('run' in result.session) || !result.session.run.ongoing_event) {
         setDialog({ scenes: action.result_scenes, index: 0, source: 'action_result' });
       }
     }
+  }
+
+  function handleActionPick(action: Action) {
+    if (!pickedLocation) return;
+    if (action.prompts_companion) {
+      setPendingAction({ action, location: pickedLocation });
+      setPickedLocation(null);
+      return;
+    }
+    executeAction(action, pickedLocation, []);
   }
 
   function handleEndTurn() {
@@ -156,7 +172,7 @@ export function InRunShell({ bundle, session, progress, dispatch, onMainMenu }: 
     });
   }, [dialog, ongoingEvent, run, progress, bundle]);
 
-  const canEndTurn = !dialog && !pickedLocation;
+  const canEndTurn = !dialog && !pickedLocation && !pendingAction;
 
   return (
     <div className="rl-stage">
@@ -191,7 +207,7 @@ export function InRunShell({ bundle, session, progress, dispatch, onMainMenu }: 
           />
         </>
       )}
-      {pickedLocation && !dialog && (
+      {pickedLocation && !dialog && !pendingAction && (
         <ActionMenu
           bundle={bundle}
           run={run}
@@ -199,6 +215,16 @@ export function InRunShell({ bundle, session, progress, dispatch, onMainMenu }: 
           location={pickedLocation}
           onPick={handleActionPick}
           onClose={() => setPickedLocation(null)}
+        />
+      )}
+      {pendingAction && !dialog && (
+        <CompanionPicker
+          bundle={bundle}
+          run={run}
+          progress={progress}
+          action={pendingAction.action}
+          onConfirm={(ids) => executeAction(pendingAction.action, pendingAction.location, ids)}
+          onCancel={() => setPendingAction(null)}
         />
       )}
       {t.length === 0 /* unused placeholder to satisfy lint */ && null}

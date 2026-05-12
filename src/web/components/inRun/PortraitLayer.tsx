@@ -1,6 +1,5 @@
 import type { UniverseBundle } from '../../api';
 import { useI18n } from '../../i18n';
-import { Portrait } from '../Portrait';
 
 interface Props {
   bundle: UniverseBundle;

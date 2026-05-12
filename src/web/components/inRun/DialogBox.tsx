@@ -29,14 +29,25 @@ export function DialogBox({ bundle, scene, isLast, choices, onAdvance, onChoice 
 
   const position = bundle.universe.ui_layout?.dialog_box_position === 'right' ? 'right' : 'bottom';
 
+  const showingChoices = isLast && !!choices && choices.length > 0;
+  const advance = () => {
+    if (!showingChoices) onAdvance();
+  };
+
   return (
     <div
       className="rl-dialog"
       data-position={position}
       role="dialog"
       aria-live="polite"
-      onClick={() => {
-        if (!isLast || !choices) onAdvance();
+      tabIndex={showingChoices ? -1 : 0}
+      onClick={advance}
+      onKeyDown={(e) => {
+        if (showingChoices) return;
+        if (e.key === 'Enter' || e.key === ' ') {
+          e.preventDefault();
+          advance();
+        }
       }}
     >
       {speakerName && <div className="rl-dialog__speaker">{speakerName}</div>}

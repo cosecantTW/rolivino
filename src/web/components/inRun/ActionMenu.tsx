@@ -77,8 +77,22 @@ export function ActionMenu({ bundle, run, progress, location, onPick, onClose }:
     .filter((a): a is Action => a !== undefined);
 
   return (
-    <div className="rl-modal-backdrop" onClick={onClose}>
-      <div className="rl-modal" onClick={(e) => e.stopPropagation()}>
+    // biome-ignore lint/a11y/noStaticElementInteractions: backdrop is a decorative close affordance; the close button + Escape provide accessible alternatives.
+    <div
+      className="rl-modal-backdrop"
+      onClick={onClose}
+      onKeyDown={(e) => {
+        if (e.key === 'Escape') onClose();
+      }}
+    >
+      <div
+        className="rl-modal"
+        role="dialog"
+        aria-modal="true"
+        aria-label={loc(location.name)}
+        onClick={(e) => e.stopPropagation()}
+        onKeyDown={(e) => e.stopPropagation()}
+      >
         <div className="rl-modal__title">{loc(location.name)}</div>
         <div className="rl-action-list">
           {actions.length === 0 && (

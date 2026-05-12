@@ -43,6 +43,10 @@
   "in_run.action.insufficient": "{resource} が足りません（必要 {need}、現在 {have}）",
   "in_run.action.max_per_turn": "このターンの上限に達しています",
   "in_run.action.empty": "ここでできることはありません。",
+  "in_run.companion.title": "同行者を選ぶ",
+  "in_run.companion.body": "「{action}」には誰かを連れていけます",
+  "in_run.companion.alone": "ひとりで行く",
+  "in_run.companion.alone_desc": "今回は誰も連れていかない。",
   "in_run.run_ended.title": "ランが完了",
   "in_run.run_ended.ending": "エンディング：{id}",
 

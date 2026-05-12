@@ -21,22 +21,25 @@ export function PreRunFlow({ bundle, session, progress, dispatch }: Props) {
   const { t } = useI18n();
   const steps = bundle.universe.pre_run_setup_steps;
   const [stepIndex, setStepIndex] = useState(0);
+  const universeId = bundle.universe.id;
+  const characters = bundle.content.characters;
 
-  // If selections already have a protagonist (e.g., returning after an error), skip ahead
-  // to the first step the user hasn't answered. Run once per bundle.
+  // Reset step index when the bundle changes; universeId is the trigger value, not a read dependency.
+  // biome-ignore lint/correctness/useExhaustiveDependencies: universeId is intentionally the trigger; effect body only resets state.
   useEffect(() => {
     setStepIndex(0);
-  }, [bundle.universe.id]);
+  }, [universeId]);
+
+  // Memoise protagonist list at top level; safe before any conditional return.
+  const protagonists = useMemo<Character[]>(
+    () => Array.from(characters.values()).filter((c) => c.is_protagonist),
+    [characters],
+  );
 
   const step = steps[stepIndex];
   if (!step) {
     return <div className="rl-empty">{t('common.loading')}</div>;
   }
-
-  const protagonists = useMemo<Character[]>(
-    () => Array.from(bundle.content.characters.values()).filter((c) => c.is_protagonist),
-    [bundle],
-  );
 
   function advance() {
     setStepIndex((i) => i + 1);
