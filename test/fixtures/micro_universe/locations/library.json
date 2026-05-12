@@ -1,8 +1,10 @@
 {
   "id": "library",
   "name": "Library",
-  "position": { "x": 0.7, "y": 0.3 },
   "background_image": "library.png",
   "tags": ["indoor", "academic"],
-  "available_action_ids": ["self_study", "rest"]
+  "available_action_ids": ["self_study", "rest"],
+  "connections": [
+    { "to_location_id": "park", "button_position": { "x": 0.18, "y": 0.6 }, "label": "Park" }
+  ]
 }

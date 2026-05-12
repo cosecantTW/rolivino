@@ -1,20 +1,17 @@
 /**
- * InRunShell — VN-style stage for the in_run session.
+ * InRunShell — VN stage for the in_run session.
  *
- * Composition:
- *   - background image (current location or last scene's override)
- *   - HUD overlay (turn, phase, resources, end-turn / back buttons)
- *   - MapLayer with positioned location nodes (hidden during dialog playback)
- *   - PortraitLayer for the current speaker
- *   - DialogBox driven by either an ongoing event (engine-paused) or a transient
- *     queue of action result_scenes pushed by the local UI when an action with
- *     result_scenes resolves without pausing.
+ * Layout:
+ *   - full-bleed background of the current location (or scene background_override)
+ *   - top-left info plate (day, phase, location)
+ *   - top-right system menu (abandon / save & exit)
+ *   - bottom-left resource panel (portrait + resource bars)
+ *   - bottom-right action panel (location actions + end-turn)
+ *   - connection hotspots layered over the background
+ *   - dialog box / portrait when an event pauses or an action emits result_scenes
  *
- * Action loop:
- *   click location → ActionMenu modal → dispatch execute_action
- *   if action.result_scenes → enqueue transient scenes, render via DialogBox
- *   if engine paused on event → render event scenes via DialogBox
- *   end turn → dispatch end_turn (may transition to run_ended)
+ * Bottom panels + hotspots fade out via the `data-dialog` attribute on .rl-stage when
+ * a dialog is active so the dialogue keeps focus.
  */
 
 import { useEffect, useMemo, useState } from 'react';
@@ -22,45 +19,39 @@ import { evaluateCondition } from '../../engine/condition';
 import type { Action } from '../../types/action';
 import type { Choice, Event, Scene } from '../../types/event';
 import type { Intent, ReducerResult, SessionState } from '../../types/intent';
-import type { Location } from '../../types/location';
 import type { PlayerProgress } from '../../types/progress';
 import type { UniverseBundle } from '../api';
-import { useI18n } from '../i18n';
-import { ActionMenu } from './inRun/ActionMenu';
+import { ActionPanel } from './inRun/ActionPanel';
 import { CompanionPicker } from './inRun/CompanionPicker';
 import { DialogBox } from './inRun/DialogBox';
-import { Hud } from './inRun/Hud';
-import { MapLayer } from './inRun/MapLayer';
+import { LocationView } from './inRun/LocationView';
 import { PortraitLayer } from './inRun/PortraitLayer';
+import { ResourcePanel } from './inRun/ResourcePanel';
+import { TopLeftInfo } from './inRun/TopLeftInfo';
+import { TopRightMenu } from './inRun/TopRightMenu';
 
 interface Props {
   bundle: UniverseBundle;
   session: Extract<SessionState, { kind: 'in_run' }>;
   progress: PlayerProgress;
   dispatch: (intent: Intent) => ReducerResult;
-  onMainMenu: () => void;
+  onAbandon: () => void;
 }
 
 interface ActiveDialog {
   scenes: readonly Scene[];
   index: number;
-  /** When set, choices replace the advance prompt on the last scene. */
   source: 'event' | 'action_result';
   eventId?: string;
 }
 
-export function InRunShell({ bundle, session, progress, dispatch, onMainMenu }: Props) {
-  const { t } = useI18n();
+export function InRunShell({ bundle, session, progress, dispatch, onAbandon }: Props) {
   const run = session.run;
+  const currentLocation = bundle.content.locations.get(run.current_location_id);
 
-  // Modal state for action sub-menu and companion picker.
-  const [pickedLocation, setPickedLocation] = useState<Location | null>(null);
-  const [pendingAction, setPendingAction] = useState<{
-    action: Action;
-    location: Location;
-  } | null>(null);
-
-  // Active dialog playback (event or action result_scenes).
+  const [pendingAction, setPendingAction] = useState<{ action: Action; locationId: string } | null>(
+    null,
+  );
   const [dialog, setDialog] = useState<ActiveDialog | null>(null);
 
   // Sync dialog with engine-paused event whenever ongoing_event changes.
@@ -76,19 +67,15 @@ export function InRunShell({ bundle, session, progress, dispatch, onMainMenu }: 
       }
       return;
     }
-    // No ongoing event: clear only event-source dialog; leave action_result dialog alone.
     setDialog((d) => (d && d.source === 'event' ? null : d));
   }, [ongoingEventId, events]);
 
-  const ongoingEvent: Event | undefined = run.ongoing_event
-    ? bundle.content.events.get(run.ongoing_event.event_id)
-    : undefined;
+  const ongoingEvent: Event | undefined = ongoingEventId ? events.get(ongoingEventId) : undefined;
 
   function advanceDialog() {
     setDialog((d) => {
       if (!d) return null;
       if (d.index < d.scenes.length - 1) return { ...d, index: d.index + 1 };
-      // Last scene reached: action_result simply ends; event waits for choice.
       if (d.source === 'action_result') return null;
       return d;
     });
@@ -96,57 +83,44 @@ export function InRunShell({ bundle, session, progress, dispatch, onMainMenu }: 
 
   function handleChoice(choiceId: string) {
     if (!dialog || dialog.source !== 'event' || !ongoingEvent) return;
-    const result = dispatch({
-      kind: 'select_choice',
-      event_id: ongoingEvent.id,
-      choice_id: choiceId,
-    });
-    if (result.ok) {
-      // ongoing_event might be cleared, or a branch_to_event_id might re-pause.
-      // The effect synced to run.ongoing_event will refresh the dialog.
-    }
+    dispatch({ kind: 'select_choice', event_id: ongoingEvent.id, choice_id: choiceId });
   }
 
-  function handleLocationClick(loc: Location) {
-    if (dialog) return; // ignore map while dialog is up
-    setPickedLocation(loc);
-  }
-
-  function executeAction(action: Action, location: Location, companionIds: string[]) {
+  function executeAction(action: Action, locationId: string, companionIds: string[]) {
     const result = dispatch({
       kind: 'execute_action',
       action_id: action.id,
-      location_id: location.id,
+      location_id: locationId,
       ...(companionIds.length > 0 ? { companion_character_ids: companionIds } : {}),
     });
-    setPickedLocation(null);
     setPendingAction(null);
     if (result.ok && action.result_scenes && action.result_scenes.length > 0) {
-      // Only enqueue if engine didn't immediately pause on a new event (the event has priority).
       if (!('run' in result.session) || !result.session.run.ongoing_event) {
         setDialog({ scenes: action.result_scenes, index: 0, source: 'action_result' });
       }
     }
   }
 
-  function handleActionPick(action: Action) {
-    if (!pickedLocation) return;
+  function handleAction(action: Action) {
+    if (!currentLocation) return;
     if (action.prompts_companion) {
-      setPendingAction({ action, location: pickedLocation });
-      setPickedLocation(null);
+      setPendingAction({ action, locationId: currentLocation.id });
       return;
     }
-    executeAction(action, pickedLocation, []);
+    executeAction(action, currentLocation.id, []);
+  }
+
+  function handleMove(toLocationId: string) {
+    if (dialog || pendingAction) return;
+    dispatch({ kind: 'move_to_location', location_id: toLocationId });
   }
 
   function handleEndTurn() {
-    if (dialog) return;
+    if (dialog || pendingAction) return;
     dispatch({ kind: 'end_turn' });
   }
 
-  // Background source: current scene background_override > current location bg.
   const currentScene = dialog ? dialog.scenes[dialog.index] : undefined;
-  const currentLocation = bundle.content.locations.get(run.current_location_id);
   const backgroundPath =
     currentScene?.background_override ?? currentLocation?.background_image ?? '';
   const backgroundUrl = backgroundPath
@@ -156,41 +130,54 @@ export function InRunShell({ bundle, session, progress, dispatch, onMainMenu }: 
         .join('/')}`
     : '';
 
-  // Choices to render in dialog when on the last event scene.
   const choicesForDialog = useMemo(() => {
     if (!dialog || dialog.source !== 'event' || !ongoingEvent) return undefined;
     if (dialog.index < dialog.scenes.length - 1) return undefined;
-    const condCtx = {
-      state: run,
-      progress,
-      universe: bundle.universe,
-      content: bundle.content,
-    };
+    const condCtx = { state: run, progress, universe: bundle.universe, content: bundle.content };
     return (ongoingEvent.choices ?? []).map((choice: Choice) => {
       const available = !choice.requires || evaluateCondition(choice.requires, condCtx);
       return { choice, available };
     });
   }, [dialog, ongoingEvent, run, progress, bundle]);
 
-  const canEndTurn = !dialog && !pickedLocation && !pendingAction;
+  const canEndTurn = !dialog && !pendingAction;
+  const showDialog = !!dialog && !!currentScene;
 
   return (
-    <div className="rl-stage">
+    <div className="rl-stage" data-dialog={showDialog ? 'true' : 'false'}>
       <div
-        className={`rl-stage__bg ${dialog ? 'rl-stage__bg--dim' : ''}`}
+        className={`rl-stage__bg ${showDialog ? 'rl-stage__bg--dim' : ''}`}
         style={backgroundUrl ? { backgroundImage: `url("${backgroundUrl}")` } : undefined}
       />
-      <Hud
-        bundle={bundle}
-        run={run}
-        canEndTurn={canEndTurn}
-        onEndTurn={handleEndTurn}
-        onMainMenu={onMainMenu}
-      />
-      {!dialog && (
-        <MapLayer bundle={bundle} run={run} progress={progress} onSelect={handleLocationClick} />
+
+      {currentLocation && (
+        <LocationView
+          bundle={bundle}
+          run={run}
+          progress={progress}
+          location={currentLocation}
+          onMove={handleMove}
+        />
       )}
-      {dialog && currentScene && (
+
+      <TopLeftInfo bundle={bundle} run={run} />
+      <TopRightMenu onAbandon={onAbandon} />
+
+      <ResourcePanel bundle={bundle} run={run} progress={progress} />
+
+      {currentLocation && (
+        <ActionPanel
+          bundle={bundle}
+          run={run}
+          progress={progress}
+          location={currentLocation}
+          canEndTurn={canEndTurn}
+          onAction={handleAction}
+          onEndTurn={handleEndTurn}
+        />
+      )}
+
+      {showDialog && currentScene && (
         <>
           <PortraitLayer
             bundle={bundle}
@@ -207,27 +194,17 @@ export function InRunShell({ bundle, session, progress, dispatch, onMainMenu }: 
           />
         </>
       )}
-      {pickedLocation && !dialog && !pendingAction && (
-        <ActionMenu
-          bundle={bundle}
-          run={run}
-          progress={progress}
-          location={pickedLocation}
-          onPick={handleActionPick}
-          onClose={() => setPickedLocation(null)}
-        />
-      )}
+
       {pendingAction && !dialog && (
         <CompanionPicker
           bundle={bundle}
           run={run}
           progress={progress}
           action={pendingAction.action}
-          onConfirm={(ids) => executeAction(pendingAction.action, pendingAction.location, ids)}
+          onConfirm={(ids) => executeAction(pendingAction.action, pendingAction.locationId, ids)}
           onCancel={() => setPendingAction(null)}
         />
       )}
-      {t.length === 0 /* unused placeholder to satisfy lint */ && null}
     </div>
   );
 }

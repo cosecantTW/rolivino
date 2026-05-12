@@ -54,6 +54,18 @@
     "reputation": [{ "from": 0, "label": "unknown" }, { "from": 50, "label": "respected" }]
   },
   "themes": {
-    "default": { "id": "default", "display_name": "Default", "tokens": { "color-bg": "#fff" } }
+    "default": {
+      "id": "default",
+      "display_name": "Default",
+      "tokens": {
+        "color-bg": "#f5efe4",
+        "color-fg": "#1f2330",
+        "color-accent": "#d97706",
+        "color-muted": "#5b5466",
+        "color-surface": "rgba(31, 35, 48, 0.08)",
+        "color-surface-strong": "rgba(31, 35, 48, 0.16)",
+        "color-border": "rgba(31, 35, 48, 0.22)"
+      }
+    }
   }
 }

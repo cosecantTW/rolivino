@@ -69,7 +69,7 @@
 單一型別、`is_protagonist?: boolean` 區分。含 base_personality、affiliated_circles、portraits、availability、reaction_rules，以及 protagonist-only 的 starting_* 欄位。`src/types/character.ts`。
 
 ### `Location`
-Map 節點。0..1 normalized position、tags、discoverability Condition、available_action_ids、optional shop_id。`src/types/location.ts`。
+玩家可走訪的地點。每個 location 有 background_image（in-run 全屏背景）、可選的 discoverability Condition、available_action_ids、optional shop_id，以及 `connections[]`——outbound 連結，每筆指定目標 location id + button_position（0..1 normalized 座標，標示在這個 location 背景中可點的出口熱點）。地點之間沒列在 connections 的不能走過去。`src/types/location.ts`。
 
 ### `Action`
 玩家可執行的活動。availability、resource_costs、effects、prompts_companion、max_per_turn。`src/types/action.ts`。

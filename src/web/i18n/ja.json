@@ -37,6 +37,9 @@
 
   "in_run.placeholder": "（Stage 5 でここに VN 画面を描画：背景 + キャラ + ダイアログ + HUD + マップ）",
   "in_run.hud.phase": "フェーズ",
+  "in_run.menu.aria": "システムメニュー",
+  "in_run.menu.abandon": "このランを放棄",
+  "in_run.menu.save_and_exit": "セーブして終了（未対応）",
   "in_run.end_turn": "ターン終了",
   "in_run.dialog.advance": "クリックで進む…",
   "in_run.action.unavailable": "今は実行できません",

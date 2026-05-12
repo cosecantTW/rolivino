@@ -37,6 +37,9 @@
 
   "in_run.placeholder": "(Stage 5 will render the VN scene here: background + character + dialog + HUD + map)",
   "in_run.hud.phase": "Phase",
+  "in_run.menu.aria": "System menu",
+  "in_run.menu.abandon": "Abandon this run",
+  "in_run.menu.save_and_exit": "Save and exit (coming soon)",
   "in_run.end_turn": "End turn",
   "in_run.dialog.advance": "Click to continue…",
   "in_run.action.unavailable": "Not available right now",

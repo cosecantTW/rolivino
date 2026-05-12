@@ -37,6 +37,9 @@
 
   "in_run.placeholder": "（Stage 5 將在此渲染 VN 主畫面：背景 + 角色 + 對話框 + HUD + 地圖）",
   "in_run.hud.phase": "階段",
+  "in_run.menu.aria": "系統選單",
+  "in_run.menu.abandon": "放棄這輪遊戲",
+  "in_run.menu.save_and_exit": "暫存並離開（暫未支援）",
   "in_run.end_turn": "結束此回合",
   "in_run.dialog.advance": "點擊繼續…",
   "in_run.action.unavailable": "目前無法進行此活動",

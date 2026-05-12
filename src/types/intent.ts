@@ -16,6 +16,7 @@ export type Intent =
   | { kind: 'select_discrete_option'; step_id: string; option_id: string }
   | { kind: 'select_items'; item_ids: string[] }
   | { kind: 'confirm_departure'; initial_rng_seed: number }
+  | { kind: 'move_to_location'; location_id: string }
   | {
       kind: 'execute_action';
       action_id: string;

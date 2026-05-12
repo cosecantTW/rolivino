@@ -105,9 +105,7 @@ function UniverseRunner({
         session={engine.session}
         progress={engine.progress}
         dispatch={engine.dispatch}
-        onMainMenu={() => {
-          engine.dispatch({ kind: 'abandon_run' });
-        }}
+        onAbandon={() => engine.dispatch({ kind: 'abandon_run' })}
       />
     );
   }

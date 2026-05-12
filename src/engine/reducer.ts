@@ -696,6 +696,8 @@ function reduceInRun(
   const newLog = appendIntent(intent_log, intent);
 
   switch (intent.kind) {
+    case 'move_to_location':
+      return handleMoveToLocation(run, intent, newLog, ctx);
     case 'execute_action':
       return handleExecuteAction(run, intent, newLog, ctx);
     case 'select_choice':
@@ -715,6 +717,58 @@ function reduceInRun(
         reason: `${intent.kind} not valid in in_run`,
       });
   }
+}
+
+function handleMoveToLocation(
+  run: RunState,
+  intent: Extract<Intent, { kind: 'move_to_location' }>,
+  newLog: Intent[],
+  ctx: ReducerContext,
+): ReducerResult {
+  if (run.ongoing_event) {
+    return fail({ kind: 'in_run', run, intent_log: newLog }, ctx.progress, {
+      code: 'invalid_state_transition',
+      reason: 'event awaiting choice',
+    });
+  }
+  if (intent.location_id === run.current_location_id) {
+    // No-op move; treat as success so UI can ignore double-clicks safely.
+    return ok({ kind: 'in_run', run, intent_log: newLog }, ctx.progress);
+  }
+  const target = ctx.content.locations.get(intent.location_id);
+  if (!target) {
+    return fail({ kind: 'in_run', run, intent_log: newLog }, ctx.progress, {
+      code: 'content_not_found',
+      ref_type: 'location',
+      id: intent.location_id,
+    });
+  }
+
+  // Discoverability gate on the destination.
+  const condCtx = buildConditionContext(run, ctx.progress, ctx);
+  if (target.discoverability && !evaluateCondition(target.discoverability, condCtx)) {
+    return fail({ kind: 'in_run', run, intent_log: newLog }, ctx.progress, {
+      code: 'condition_failed',
+      condition_path: 'location.discoverability',
+    });
+  }
+
+  // Connection gate: when the current location declares connections, the move must be
+  // listed; declaring an empty connections array means "dead end, no movement". When
+  // connections is undefined, treat it as open (back-compat / agent-mode content).
+  const from = ctx.content.locations.get(run.current_location_id);
+  if (from?.connections) {
+    const link = from.connections.find((c) => c.to_location_id === intent.location_id);
+    if (!link) {
+      return fail({ kind: 'in_run', run, intent_log: newLog }, ctx.progress, {
+        code: 'invalid_intent',
+        reason: `no connection from ${run.current_location_id} to ${intent.location_id}`,
+      });
+    }
+  }
+
+  const next: RunState = { ...run, current_location_id: intent.location_id };
+  return ok({ kind: 'in_run', run: next, intent_log: newLog }, ctx.progress);
 }
 
 function handleExecuteAction(

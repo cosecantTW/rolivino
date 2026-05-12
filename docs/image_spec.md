@@ -33,7 +33,10 @@ Used by `Location.background_image` and `Scene.background_override`. Rendered fu
 **Composition rules:**
 
 - No subjects placed where the dialog box sits (lower 25% bottom-position, or right 30% right-position). Web client darkens this area but text overlays still need clear contrast.
-- HUD overlay sits top-left, leave a quiet area in the top-left 20%.
+- Top-left ~20% holds the info plate (day / phase / location). Keep it quiet.
+- Top-right corner holds a small system-menu button. Keep clear.
+- Bottom-left holds the resource + portrait panel; bottom-right holds the action panel + end-turn button. Leave these zones uncluttered (roughly the bottom 18% on either side).
+- **Draw exits diegetically** at the `Location.connections[].button_position` coordinates. The web client paints a pulsing hotspot at each position; if the underlying art has a door / arch / road / staircase at the same spot, the result reads as a real exit. Connection coords are part of the location's content JSON — fetch them before composing the prompt so the door ends up where the engine expects it.
 - Time-of-day mood should be readable in 1 second.
 
 **Prompt template (replace bracket text):**

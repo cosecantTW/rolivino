@@ -13,7 +13,6 @@
 | 角色立繪（透明） | **PNG** | WebP (lossy) for 大背景變體 |
 | 場景背景 | **WebP** 或 **AVIF** | PNG fallback if browser support 不足 |
 | UI icon / 章節圖示 | **SVG** > PNG | — |
-| Map 節點圖（P5 風） | **SVG**（向量、scale-friendly） | — |
 | 結算卡 export | **PNG**（社群分享 friendly） | — |
 
 ### 音訊格式（v1.5 才加，v1 無音）
@@ -40,7 +39,6 @@ CI / 釋出 script 必須過濾掉：
 |---|---|---|
 | 角色立繪 | 200 KB | — |
 | 場景背景 | 350 KB | — |
-| Map node icon | 30 KB | — |
 | UI icon / SVG | 10 KB | — |
 | 全 content（圖 + 音）| — | 30 MB（initial download budget for VN web 經驗值） |
 

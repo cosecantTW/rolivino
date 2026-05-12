@@ -178,6 +178,25 @@ PreRunEffect 是 Effect 的子集，限制為 mutation 不依賴 in-run state �
 
 ---
 
+## Movement (`move_to_location` Intent)
+
+```
+1. Validate intent:
+   - run.ongoing_event 必須為 undefined（dialog 期間禁止移動）
+   - target = content.locations.get(intent.location_id) 必須存在
+   - target.discoverability 必須通過
+   - from = content.locations.get(run.current_location_id)
+   - 若 from.connections 已定義（包含空陣列），intent.location_id 必須在其中；
+     未定義（agent 模式 / 過渡內容）視為開放，允許任意移動
+2. Apply: run.current_location_id = intent.location_id
+3. 不消耗資源、不推進回合、不觸發 forced/natural scan
+   （行動本身在後續 execute_action 才觸發這些）
+```
+
+需要把「移動 + 行動」合成一次消耗（如「步行回家路上聽到八卦」）時，作法是在 action.effects 自身包含對 location_id 的轉移效果，或者讓 action 的 effect_hint 點明它隱含的移動。引擎只保留 move_to_location 為純粹的位置切換。
+
+---
+
 ## After-action sequence (`execute_action` Intent)
 
 ```
@@ -228,8 +247,10 @@ PreRunEffect 是 Effect 的子集，限制為 mutation 不依賴 in-run state �
    RETURN
 
 7. 若無 event fire 或 fire 過的 event 已完成（無 choices）:
-   回 player view（map）— 引擎不檢查特定資源
-   玩家自由再做 actions，受 action.availability + resource_costs + max_per_turn 自然限制
+   回 player view — 引擎不檢查特定資源
+   玩家自由再做 actions / 透過 move_to_location 切換地點
+   行動受 action.availability + resource_costs + max_per_turn 自然限制
+   移動受 from.connections + target.discoverability 限制；移動本身不消耗資源
    要結束本回合一律靠玩家主動 派出 end_turn Intent
    UI 可依資源狀態提示玩家「結束本回合」（純 UI 行為，不在引擎合約裡）
 ```

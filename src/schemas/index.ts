@@ -264,12 +264,21 @@ export const Location = z.object({
   id: z.string(),
   name: LocalizedString,
   description: LocalizedString.optional(),
-  position: z.object({ x: z.number(), y: z.number() }),
+  position: z.object({ x: z.number(), y: z.number() }).optional(),
   background_image: z.string(),
   background_alt: LocalizedString.optional(),
   tags: z.array(z.string()).optional(),
   discoverability: Condition.optional(),
   available_action_ids: z.array(z.string()),
+  connections: z
+    .array(
+      z.object({
+        to_location_id: z.string(),
+        button_position: z.object({ x: z.number(), y: z.number() }),
+        label: LocalizedString.optional(),
+      }),
+    )
+    .optional(),
   shop_id: z.string().optional(),
 });
 
