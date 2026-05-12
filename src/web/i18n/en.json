@@ -37,6 +37,7 @@
 
   "in_run.placeholder": "(Stage 5 will render the VN scene here: background + character + dialog + HUD + map)",
   "in_run.hud.phase": "Phase",
+  "in_run.day_indicator": "{n} {unit}",
   "in_run.menu.aria": "System menu",
   "in_run.menu.abandon": "Abandon this run",
   "in_run.menu.save_and_exit": "Save and exit (coming soon)",
@@ -46,6 +47,8 @@
   "in_run.action.insufficient": "Not enough {resource} (need {need}, have {have})",
   "in_run.action.max_per_turn": "Already at this turn's limit",
   "in_run.action.empty": "Nothing to do here.",
+  "in_run.action.collapse": "Collapse action panel",
+  "in_run.action.expand": "Expand action panel",
   "in_run.companion.title": "Pick a companion",
   "in_run.companion.body": "You can bring someone along for \"{action}\"",
   "in_run.companion.alone": "Go alone",

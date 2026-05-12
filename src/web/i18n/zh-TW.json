@@ -37,6 +37,7 @@
 
   "in_run.placeholder": "（Stage 5 將在此渲染 VN 主畫面：背景 + 角色 + 對話框 + HUD + 地圖）",
   "in_run.hud.phase": "階段",
+  "in_run.day_indicator": "第 {n} {unit}",
   "in_run.menu.aria": "系統選單",
   "in_run.menu.abandon": "放棄這輪遊戲",
   "in_run.menu.save_and_exit": "暫存並離開（暫未支援）",
@@ -46,6 +47,8 @@
   "in_run.action.insufficient": "{resource} 不足（需要 {need}，僅有 {have}）",
   "in_run.action.max_per_turn": "此回合此活動已達上限",
   "in_run.action.empty": "這裡沒有可進行的活動。",
+  "in_run.action.collapse": "收起動作面板",
+  "in_run.action.expand": "展開動作面板",
   "in_run.companion.title": "選擇同伴",
   "in_run.companion.body": "「{action}」可以邀人同行",
   "in_run.companion.alone": "獨自進行",

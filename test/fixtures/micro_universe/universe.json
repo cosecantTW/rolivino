@@ -28,7 +28,7 @@
   "reputation_circles": [{ "id": "peers", "name": "Peers" }],
   "resource_types": [
     { "id": "time", "label": "Time", "per_turn_amount": 3, "max": 3 },
-    { "id": "money", "label": "Coin", "per_turn_amount": 0, "max": 999 }
+    { "id": "money", "label": "Coin", "per_turn_amount": 0 }
   ],
   "constants": {
     "personality_resistance_along": 0.7,

@@ -37,6 +37,7 @@
 
   "in_run.placeholder": "（Stage 5 でここに VN 画面を描画：背景 + キャラ + ダイアログ + HUD + マップ）",
   "in_run.hud.phase": "フェーズ",
+  "in_run.day_indicator": "{n}{unit}目",
   "in_run.menu.aria": "システムメニュー",
   "in_run.menu.abandon": "このランを放棄",
   "in_run.menu.save_and_exit": "セーブして終了（未対応）",
@@ -46,6 +47,8 @@
   "in_run.action.insufficient": "{resource} が足りません（必要 {need}、現在 {have}）",
   "in_run.action.max_per_turn": "このターンの上限に達しています",
   "in_run.action.empty": "ここでできることはありません。",
+  "in_run.action.collapse": "アクションパネルを閉じる",
+  "in_run.action.expand": "アクションパネルを開く",
   "in_run.companion.title": "同行者を選ぶ",
   "in_run.companion.body": "「{action}」には誰かを連れていけます",
   "in_run.companion.alone": "ひとりで行く",

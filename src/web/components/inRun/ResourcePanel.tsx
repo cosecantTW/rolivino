@@ -51,20 +51,26 @@ export function ResourcePanel({ bundle, run, progress }: Props) {
       <div className="rl-resource-panel__bars">
         {bundle.universe.resource_types.map((r) => {
           const current = run.resources[r.id] ?? 0;
-          const cap = effectiveMax(r.id, run, bundle.universe, bundle.content, progress);
-          const hasMax = Number.isFinite(cap) && cap > 0;
-          const pct = hasMax ? Math.max(0, Math.min(100, (current / cap) * 100)) : 0;
+          // Universe-declared max drives whether the bar renders at all. effectiveMax
+          // is consulted only when a base max exists, so passive items can bump the cap.
+          const hasMax = r.max !== undefined;
+          const cap = hasMax
+            ? effectiveMax(r.id, run, bundle.universe, bundle.content, progress)
+            : 0;
+          const pct = hasMax && cap > 0 ? Math.max(0, Math.min(100, (current / cap) * 100)) : 0;
           return (
             <div key={r.id} className="rl-resource-bar">
               <span className="rl-resource-bar__label">{loc(r.label)}</span>
-              <span className="rl-resource-bar__track" aria-hidden={!hasMax}>
-                {hasMax && (
+              {hasMax ? (
+                <span className="rl-resource-bar__track">
                   <span
                     className="rl-resource-bar__fill"
                     style={{ ['--fill' as keyof object]: `${pct}%` } as React.CSSProperties}
                   />
-                )}
-              </span>
+                </span>
+              ) : (
+                <span aria-hidden="true" />
+              )}
               <span className="rl-resource-bar__value">
                 {current}
                 {hasMax ? ` / ${cap}` : ''}

@@ -1,6 +1,8 @@
 /**
  * Top-left HUD plate — compact, no field labels.
- * Layout: 「Day 3/15」 on the first line, 「Finale · Alder Gate Plaza」 on the second.
+ * Primary line uses i18n key `in_run.day_indicator` with `{n}` + `{unit}` so each
+ * locale chooses the natural phrasing (第 N 日 / N day / N日). The total-turns
+ * denominator is intentionally omitted; players track their own deadline.
  */
 
 import { getCurrentPhaseId } from '../../../engine/phase';
@@ -14,7 +16,7 @@ interface Props {
 }
 
 export function TopLeftInfo({ bundle, run }: Props) {
-  const { loc } = useI18n();
+  const { t, loc } = useI18n();
   const phaseId = getCurrentPhaseId(run.current_turn, bundle.universe);
   const phaseName =
     bundle.universe.turn.phase_markers.find((m) => m.id === phaseId)?.name ??
@@ -25,7 +27,7 @@ export function TopLeftInfo({ bundle, run }: Props) {
   return (
     <div className="rl-info-top-left rl-overlay">
       <div className="rl-info-top-left__primary">
-        {unit} {run.current_turn} / {bundle.universe.turn.total_turns}
+        {t('in_run.day_indicator', { n: run.current_turn, unit })}
       </div>
       <div className="rl-info-top-left__secondary">
         <span>{loc(phaseName)}</span>

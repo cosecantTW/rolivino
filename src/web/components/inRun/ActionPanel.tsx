@@ -1,9 +1,11 @@
 /**
  * Bottom-right action panel — fixed list of the current location's actions plus the
- * end-turn button. Always visible (until a dialog or modal raises). Disabled actions
- * still display with their unavailability reason for player clarity.
+ * end-turn button. Collapsible to expose connection hotspots that would otherwise sit
+ * underneath. Disabled actions still display with their unavailability reason for
+ * player clarity.
  */
 
+import { useState } from 'react';
 import { evaluateCondition } from '../../../engine/condition';
 import type { Action } from '../../../types/action';
 import type { Location } from '../../../types/location';
@@ -81,14 +83,42 @@ export function ActionPanel({
   onEndTurn,
 }: Props) {
   const { t, loc } = useI18n();
+  const [collapsed, setCollapsed] = useState(false);
   const actions = location.available_action_ids
     .map((id) => bundle.content.actions.get(id))
     .filter((a): a is Action => a !== undefined);
 
   return (
-    <div className="rl-action-panel rl-overlay">
-      <div className="rl-action-panel__header">{loc(location.name)}</div>
-      <div className="rl-action-panel__list">
+    <div className="rl-action-panel rl-overlay" data-collapsed={collapsed ? 'true' : 'false'}>
+      <div className="rl-action-panel__header">
+        <span>{loc(location.name)}</span>
+        <button
+          type="button"
+          className="rl-action-panel__toggle"
+          aria-label={collapsed ? t('in_run.action.expand') : t('in_run.action.collapse')}
+          aria-expanded={!collapsed}
+          onClick={() => setCollapsed((c) => !c)}
+        >
+          <svg
+            width="14"
+            height="14"
+            viewBox="0 0 14 14"
+            aria-hidden="true"
+            fill="none"
+            stroke="currentColor"
+            strokeWidth="2"
+            strokeLinecap="round"
+            strokeLinejoin="round"
+            style={{
+              transform: collapsed ? 'rotate(180deg)' : 'none',
+              transition: 'transform 150ms',
+            }}
+          >
+            <polyline points="3,5 7,9 11,5" />
+          </svg>
+        </button>
+      </div>
+      <div className="rl-action-panel__list" hidden={collapsed}>
         {actions.length === 0 && (
           <div className="rl-action-panel__action-reason">{t('in_run.action.empty')}</div>
         )}
@@ -131,7 +161,7 @@ export function ActionPanel({
           );
         })}
       </div>
-      <div className="rl-action-panel__divider" />
+      {!collapsed && <div className="rl-action-panel__divider" />}
       <button
         type="button"
         className="rl-action-panel__end-turn"

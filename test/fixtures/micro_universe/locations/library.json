@@ -5,6 +5,6 @@
   "tags": ["indoor", "academic"],
   "available_action_ids": ["self_study", "rest"],
   "connections": [
-    { "to_location_id": "park", "button_position": { "x": 0.18, "y": 0.6 }, "label": "Park" }
+    { "to_location_id": "park", "button_position": { "x": 0.35, "y": 0.5 }, "label": "Park" }
   ]
 }
