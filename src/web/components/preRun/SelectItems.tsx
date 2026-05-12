@@ -1,7 +1,7 @@
 import { useState } from 'react';
-import { useI18n } from '../../i18n';
 import type { Item } from '../../../types/item';
 import type { PreRunSetupStep } from '../../../types/universe';
+import { useI18n } from '../../i18n';
 
 type SelectItemsStep = Extract<PreRunSetupStep, { kind: 'select_items' }>;
 

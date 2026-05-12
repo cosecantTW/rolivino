@@ -1,10 +1,10 @@
 import { evaluateCondition } from '../../../engine/condition';
-import { useI18n } from '../../i18n';
-import type { UniverseBundle } from '../../api';
 import type { Action } from '../../../types/action';
 import type { Location } from '../../../types/location';
 import type { PlayerProgress } from '../../../types/progress';
 import type { RunState } from '../../../types/runstate';
+import type { UniverseBundle } from '../../api';
+import { useI18n } from '../../i18n';
 
 interface Props {
   bundle: UniverseBundle;
@@ -26,7 +26,10 @@ function checkAvailability(
   bundle: UniverseBundle,
   run: RunState,
   progress: PlayerProgress,
-  loc: (s: import('../../../types/universe').LocalizedString | undefined, fallback?: string) => string,
+  loc: (
+    s: import('../../../types/universe').LocalizedString | undefined,
+    fallback?: string,
+  ) => string,
   t: (key: string, vars?: Record<string, string | number>) => string,
 ): AvailabilityInfo {
   if (action.availability) {
@@ -104,9 +107,7 @@ export function ActionMenu({ bundle, run, progress, location, onPick, onClose }:
               >
                 <div className="rl-action-list__title">{loc(a.label)}</div>
                 {(a.effect_hint || a.description) && (
-                  <div className="rl-action-list__desc">
-                    {loc(a.effect_hint ?? a.description)}
-                  </div>
+                  <div className="rl-action-list__desc">{loc(a.effect_hint ?? a.description)}</div>
                 )}
                 {costs && <div className="rl-action-list__costs">{costs}</div>}
                 {!info.available && info.reason && (

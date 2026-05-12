@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
-import { type UniverseBundle, fetchUniverse } from './api';
+import type { UniverseManifest } from '../types/manifest';
+import { fetchUniverse, type UniverseBundle } from './api';
 import { Header } from './components/Header';
 import { InRunShell } from './components/InRunShell';
 import { MainMenu } from './components/MainMenu';
@@ -9,7 +10,6 @@ import { UniversePicker } from './components/UniversePicker';
 import { useI18n } from './i18n';
 import { useEngine } from './state';
 import { applyTheme, clearTheme } from './theme';
-import type { UniverseManifest } from '../types/manifest';
 
 type Stage =
   | { kind: 'picking' }
@@ -47,9 +47,7 @@ export function App() {
       <Header />
       <main className="rl-content">
         {stage.kind === 'picking' && <UniversePicker onSelect={handlePick} />}
-        {stage.kind === 'loading_universe' && (
-          <div className="rl-empty">{t('common.loading')}</div>
-        )}
+        {stage.kind === 'loading_universe' && <div className="rl-empty">{t('common.loading')}</div>}
         {stage.kind === 'in_universe' && (
           <UniverseRunner bundle={stage.bundle} onExitUniverse={reset} />
         )}
@@ -79,9 +77,7 @@ function UniverseRunner({
   const engine = useEngine(bundle);
 
   if (engine.session.kind === 'main_menu') {
-    return (
-      <MainMenu bundle={bundle} onBack={onExitUniverse} onStartNewRun={engine.startNewRun} />
-    );
+    return <MainMenu bundle={bundle} onBack={onExitUniverse} onStartNewRun={engine.startNewRun} />;
   }
 
   if (engine.session.kind === 'pre_run') {

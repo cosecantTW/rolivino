@@ -4,10 +4,10 @@
  */
 
 import { createContext, type ReactNode, useCallback, useContext, useMemo, useState } from 'react';
+import type { LocalizedString } from '../types/universe';
 import en from './i18n/en.json';
 import ja from './i18n/ja.json';
 import zhTW from './i18n/zh-TW.json';
-import type { LocalizedString } from '../types/universe';
 
 export type UiLocale = 'zh-TW' | 'en' | 'ja';
 

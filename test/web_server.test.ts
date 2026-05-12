@@ -1,8 +1,8 @@
 import { describe, expect, test } from 'bun:test';
 import { existsSync } from 'node:fs';
 import { join, resolve } from 'node:path';
-import { handleRequest, serializeContentForApi } from '../src/web/server';
 import type { ContentLibrary } from '../src/types/content';
+import { handleRequest, serializeContentForApi } from '../src/web/server';
 
 const REPO = resolve(__dirname, '..');
 const HAS_MICRO = existsSync(join(REPO, 'content', 'micro', 'manifest.json'));
@@ -81,9 +81,7 @@ describe('GET /content/:id/* (asset serving)', () => {
   });
 
   test('rejects unknown file', async () => {
-    const res = await handleRequest(
-      new Request('http://test/content/micro/nonexistent.png'),
-    );
+    const res = await handleRequest(new Request('http://test/content/micro/nonexistent.png'));
     expect(res.status).toBe(404);
   });
 });
@@ -97,9 +95,7 @@ describe('unknown route', () => {
 
 describe('method guard', () => {
   test('non-GET methods are rejected', async () => {
-    const res = await handleRequest(
-      new Request('http://test/api/universes', { method: 'POST' }),
-    );
+    const res = await handleRequest(new Request('http://test/api/universes', { method: 'POST' }));
     expect(res.status).toBe(405);
   });
 });

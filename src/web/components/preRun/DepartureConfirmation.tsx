@@ -1,11 +1,7 @@
-import { useI18n } from '../../i18n';
 import type { Character } from '../../../types/character';
 import type { ContentLibrary } from '../../../types/content';
-import type {
-  DiscreteChoiceOption,
-  PreRunSetupStep,
-  Universe,
-} from '../../../types/universe';
+import type { DiscreteChoiceOption, PreRunSetupStep, Universe } from '../../../types/universe';
+import { useI18n } from '../../i18n';
 
 interface Props {
   universe: Universe;
@@ -36,7 +32,10 @@ export function DepartureConfirmation({
     if (!optId) continue;
     const option = step.options.find((o: DiscreteChoiceOption) => o.id === optId);
     if (!option) continue;
-    discreteRows.push({ stepTitle: loc((step as Extract<PreRunSetupStep, { kind: 'discrete_choice' }>).title), optionLabel: loc(option.label) });
+    discreteRows.push({
+      stepTitle: loc((step as Extract<PreRunSetupStep, { kind: 'discrete_choice' }>).title),
+      optionLabel: loc(option.label),
+    });
   }
 
   const itemNames = selectedItemIds.map((id) => loc(content.items.get(id)?.name, id));

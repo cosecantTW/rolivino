@@ -185,4 +185,4 @@ if (import.meta.main) {
   }
 }
 
-export { handleRequest, listManifests, resolveUniverseFile, badRequest };
+export { badRequest, handleRequest, listManifests, resolveUniverseFile };

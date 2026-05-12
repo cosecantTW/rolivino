@@ -1,4 +1,4 @@
-import { SUPPORTED_UI_LOCALES, useI18n, type UiLocale } from '../i18n';
+import { SUPPORTED_UI_LOCALES, type UiLocale, useI18n } from '../i18n';
 
 const LOCALE_LABEL: Record<UiLocale, string> = {
   'zh-TW': '繁中',

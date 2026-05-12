@@ -1,6 +1,6 @@
-import { Portrait } from '../Portrait';
-import { useI18n } from '../../i18n';
 import type { UniverseBundle } from '../../api';
+import { useI18n } from '../../i18n';
+import { Portrait } from '../Portrait';
 
 interface Props {
   bundle: UniverseBundle;
@@ -37,10 +37,7 @@ export function PortraitLayer({ bundle, characterId, portraitState }: Props) {
           }}
         />
       ) : null}
-      <div
-        className="rl-portrait-layer__placeholder"
-        style={{ display: path ? 'none' : 'flex' }}
-      >
+      <div className="rl-portrait-layer__placeholder" style={{ display: path ? 'none' : 'flex' }}>
         {(label.trim()[0] ?? '?').toUpperCase()}
       </div>
     </div>

@@ -4,9 +4,9 @@
  * advance prompt. Otherwise the dialog closes after the last scene via onDone.
  */
 
-import { useI18n } from '../../i18n';
-import type { UniverseBundle } from '../../api';
 import type { Choice, Scene } from '../../../types/event';
+import type { UniverseBundle } from '../../api';
+import { useI18n } from '../../i18n';
 
 interface Props {
   bundle: UniverseBundle;
@@ -27,8 +27,7 @@ export function DialogBox({ bundle, scene, isLast, choices, onAdvance, onChoice 
   const speakerName =
     scene.speaker === 'narrator' ? undefined : speaker ? loc(speaker.display_name) : scene.speaker;
 
-  const position =
-    bundle.universe.ui_layout?.dialog_box_position === 'right' ? 'right' : 'bottom';
+  const position = bundle.universe.ui_layout?.dialog_box_position === 'right' ? 'right' : 'bottom';
 
   return (
     <div

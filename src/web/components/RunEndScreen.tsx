@@ -13,11 +13,11 @@
  */
 
 import { useEffect, useState } from 'react';
+import type { SessionState } from '../../types/intent';
+import type { UniverseBundle } from '../api';
 import { useI18n } from '../i18n';
 import { applyTheme } from '../theme';
 import { DialogBox } from './inRun/DialogBox';
-import type { UniverseBundle } from '../api';
-import type { SessionState } from '../../types/intent';
 
 interface Props {
   bundle: UniverseBundle;
@@ -96,12 +96,20 @@ function RunSummary({ bundle, session }: { bundle: UniverseBundle; session: Prop
       </dd>
 
       <dt>{t('run_end.summary.protagonist')}</dt>
-      <dd>{loc(bundle.content.characters.get(run.active_protagonist_id)?.display_name, run.active_protagonist_id)}</dd>
+      <dd>
+        {loc(
+          bundle.content.characters.get(run.active_protagonist_id)?.display_name,
+          run.active_protagonist_id,
+        )}
+      </dd>
 
       <dt>{t('run_end.summary.personality')}</dt>
       <dd>
         {bundle.universe.personality_dimensions
-          .map((dim) => `${loc(dim.pole_negative_label)}/${loc(dim.pole_positive_label)}: ${Math.round(run.personality_vector[dim.axis_id] ?? 0)}`)
+          .map(
+            (dim) =>
+              `${loc(dim.pole_negative_label)}/${loc(dim.pole_positive_label)}: ${Math.round(run.personality_vector[dim.axis_id] ?? 0)}`,
+          )
           .join(' · ')}
       </dd>
 

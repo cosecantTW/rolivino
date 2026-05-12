@@ -1,6 +1,6 @@
 import { useState } from 'react';
-import { useI18n } from '../../i18n';
 import type { PreRunSetupStep } from '../../../types/universe';
+import { useI18n } from '../../i18n';
 
 type DiscreteStep = Extract<PreRunSetupStep, { kind: 'discrete_choice' }>;
 
@@ -30,9 +30,7 @@ export function DiscreteChoice({ step, onConfirm, onBack }: Props) {
             onClick={() => setSelected(opt.id)}
           >
             <div className="rl-selectable__title">{loc(opt.label)}</div>
-            {opt.description && (
-              <div className="rl-selectable__desc">{loc(opt.description)}</div>
-            )}
+            {opt.description && <div className="rl-selectable__desc">{loc(opt.description)}</div>}
           </button>
         ))}
       </div>
@@ -44,11 +42,7 @@ export function DiscreteChoice({ step, onConfirm, onBack }: Props) {
         ) : (
           <span />
         )}
-        <button
-          type="button"
-          disabled={!selected}
-          onClick={() => selected && onConfirm(selected)}
-        >
+        <button type="button" disabled={!selected} onClick={() => selected && onConfirm(selected)}>
           {t('common.continue')}
         </button>
       </div>

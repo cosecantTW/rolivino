@@ -1,14 +1,14 @@
 import { useEffect, useMemo, useState } from 'react';
 import { generateInitialSeed } from '../../engine/rng';
+import type { Character } from '../../types/character';
+import type { Intent, SessionState } from '../../types/intent';
+import type { PlayerProgress } from '../../types/progress';
+import type { UniverseBundle } from '../api';
 import { useI18n } from '../i18n';
 import { DepartureConfirmation } from './preRun/DepartureConfirmation';
 import { DiscreteChoice } from './preRun/DiscreteChoice';
 import { SelectItems } from './preRun/SelectItems';
 import { SelectProtagonist } from './preRun/SelectProtagonist';
-import type { UniverseBundle } from '../api';
-import type { Character } from '../../types/character';
-import type { Intent, SessionState } from '../../types/intent';
-import type { PlayerProgress } from '../../types/progress';
 
 interface Props {
   bundle: UniverseBundle;

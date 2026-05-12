@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
+import type { UniverseManifest } from '../../types/manifest';
 import { fetchUniverses } from '../api';
 import { useI18n } from '../i18n';
-import type { UniverseManifest } from '../../types/manifest';
 
 interface Props {
   onSelect: (manifest: UniverseManifest) => void;

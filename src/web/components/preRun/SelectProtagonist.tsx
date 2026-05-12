@@ -1,6 +1,6 @@
 import { useState } from 'react';
-import { useI18n } from '../../i18n';
 import type { Character } from '../../../types/character';
+import { useI18n } from '../../i18n';
 import { Portrait } from '../Portrait';
 
 interface Props {
@@ -45,11 +45,7 @@ export function SelectProtagonist({ universeId, protagonists, defaultId, onConfi
       </div>
       <div className="rl-step__footer">
         <span className="rl-step__hint">{t('prerun.protagonist.hint')}</span>
-        <button
-          type="button"
-          disabled={!selected}
-          onClick={() => selected && onConfirm(selected)}
-        >
+        <button type="button" disabled={!selected} onClick={() => selected && onConfirm(selected)}>
           {t('common.continue')}
         </button>
       </div>

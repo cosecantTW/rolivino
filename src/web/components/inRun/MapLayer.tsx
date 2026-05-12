@@ -1,9 +1,9 @@
 import { evaluateCondition } from '../../../engine/condition';
-import { useI18n } from '../../i18n';
-import type { UniverseBundle } from '../../api';
 import type { Location } from '../../../types/location';
 import type { PlayerProgress } from '../../../types/progress';
 import type { RunState } from '../../../types/runstate';
+import type { UniverseBundle } from '../../api';
+import { useI18n } from '../../i18n';
 
 interface Props {
   bundle: UniverseBundle;

@@ -19,19 +19,18 @@
 
 import { useEffect, useMemo, useState } from 'react';
 import { evaluateCondition } from '../../engine/condition';
+import type { Action } from '../../types/action';
+import type { Choice, Event, Scene } from '../../types/event';
+import type { Intent, ReducerResult, SessionState } from '../../types/intent';
+import type { Location } from '../../types/location';
+import type { PlayerProgress } from '../../types/progress';
+import type { UniverseBundle } from '../api';
 import { useI18n } from '../i18n';
 import { ActionMenu } from './inRun/ActionMenu';
 import { DialogBox } from './inRun/DialogBox';
 import { Hud } from './inRun/Hud';
 import { MapLayer } from './inRun/MapLayer';
 import { PortraitLayer } from './inRun/PortraitLayer';
-import type { UniverseBundle } from '../api';
-import type { Action } from '../../types/action';
-import type { Choice, Event, Scene } from '../../types/event';
-import type { Intent, SessionState } from '../../types/intent';
-import type { Location } from '../../types/location';
-import type { PlayerProgress } from '../../types/progress';
-import type { ReducerResult } from '../../types/intent';
 
 interface Props {
   bundle: UniverseBundle;
@@ -173,12 +172,7 @@ export function InRunShell({ bundle, session, progress, dispatch, onMainMenu }: 
         onMainMenu={onMainMenu}
       />
       {!dialog && (
-        <MapLayer
-          bundle={bundle}
-          run={run}
-          progress={progress}
-          onSelect={handleLocationClick}
-        />
+        <MapLayer bundle={bundle} run={run} progress={progress} onSelect={handleLocationClick} />
       )}
       {dialog && currentScene && (
         <>
