@@ -22,10 +22,12 @@ import type { Intent, ReducerResult, SessionState } from '../../types/intent';
 import type { PlayerProgress } from '../../types/progress';
 import type { UniverseBundle } from '../api';
 import { useI18n } from '../i18n';
+import { useViewport } from '../useViewport';
 import { ActionPanel } from './inRun/ActionPanel';
 import { CompanionPicker } from './inRun/CompanionPicker';
 import { DialogBox } from './inRun/DialogBox';
 import { LocationView } from './inRun/LocationView';
+import { MobileInRunLayout, MobileSceneHotspots } from './inRun/MobileInRunLayout';
 import { PortraitLayer } from './inRun/PortraitLayer';
 import { ResourcePanel } from './inRun/ResourcePanel';
 import { TopLeftInfo } from './inRun/TopLeftInfo';
@@ -166,6 +168,69 @@ export function InRunShell({ bundle, session, progress, dispatch, onAbandon }: P
 
   const canEndTurn = !dialog && !pendingAction;
   const showDialog = !!dialog && !!currentScene;
+  const viewport = useViewport();
+
+  const sceneOverlay = (
+    <>
+      <div
+        className={`rl-stage__bg ${showDialog ? 'rl-stage__bg--dim' : ''}`}
+        style={backgroundUrl ? { backgroundImage: `url("${backgroundUrl}")` } : undefined}
+      />
+      <MobileSceneHotspots
+        bundle={bundle}
+        session={session}
+        progress={progress}
+        onMove={handleMove}
+      />
+      {showDialog && currentScene && (
+        <>
+          <PortraitLayer
+            bundle={bundle}
+            characterId={currentScene.speaker}
+            portraitState={currentScene.portrait_state}
+          />
+          <DialogBox
+            bundle={bundle}
+            scene={currentScene}
+            isLast={dialog.index >= dialog.scenes.length - 1}
+            choices={choicesForDialog}
+            onAdvance={advanceDialog}
+            onChoice={handleChoice}
+          />
+        </>
+      )}
+    </>
+  );
+
+  if (viewport === 'mobile') {
+    return (
+      <>
+        <MobileInRunLayout
+          bundle={bundle}
+          session={session}
+          progress={progress}
+          dispatch={dispatch}
+          onAbandon={onAbandon}
+          onAction={handleAction}
+          onEndTurn={handleEndTurn}
+          onMove={handleMove}
+          dialogActive={showDialog || !!pendingAction}
+        >
+          {sceneOverlay}
+        </MobileInRunLayout>
+        {pendingAction && !dialog && (
+          <CompanionPicker
+            bundle={bundle}
+            run={run}
+            progress={progress}
+            action={pendingAction.action}
+            onConfirm={(ids) => executeAction(pendingAction.action, pendingAction.locationId, ids)}
+            onCancel={() => setPendingAction(null)}
+          />
+        )}
+      </>
+    );
+  }
 
   return (
     <div className="rl-stage" data-dialog={showDialog ? 'true' : 'false'}>
