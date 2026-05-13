@@ -6,7 +6,219 @@
 
 ---
 
-## 設計準則：個性是結果，不是 active 條件
+## 劇本設計總則：先寫出人想看的故事，再套進引擎
+
+`rolivino` 的內容不是把 engine type 填滿就好。引擎只能提供狀態、隨機、分支、重跑與解鎖；真正讓玩家願意跑下一輪的是**角色有魅力、事件有因果、劇情讓人想知道後續**。
+
+LLM 產生內容時，應先回答「這段故事為什麼值得玩家看？」再回答「要用哪個 Condition / Effect 表達？」。若順序反過來，很容易產生 technically valid 但無聊的 action/event 清單。
+
+---
+
+## Roguelike + Visual Novel 的互補目標
+
+### Roguelike 提供什麼
+
+Roguelike 的核心不是「一直重複」，而是**每一輪重複時，下一輪能更豐富或更強**：
+
+1. 每輪應讓玩家感覺自己累積了什麼：新理解、新道具、新 route、新角色關係、新 ending 線索。
+2. 成長速度要調整：幾輪能到頂、每輪解鎖多少、哪些是稀有內容，都會決定玩家覺得「想再跑一輪」還是「被迫作業」。
+3. 隨機性鼓勵玩家多試幾輪，但如果隨機只是阻擋進度或填充空白，就會變成枯燥的作業感。
+
+### Visual Novel 提供什麼
+
+VN 的核心是劇情。劇情夠好，系統可以很簡單；劇情不好，系統再複雜也只是流程表。
+
+傳統 VN 通常分支有限、隨機性弱，一到兩輪玩家就看完主要內容。`rolivino` 要解決的是：讓 VN 擁有更大的劇情廣度，同時不失去角色、情緒與因果。
+
+### 結合後的設計原則
+
+Roguelike + VN 的目標是互補：
+
+- 用 roguelike 的隨機性與重跑結構，加上 LLM 的量產能力，拓展 VN 劇情廣度。
+- 用 VN 的角色、懸念、情緒與故事結果，避免 roguelike 重複操作變成作業。
+- 每輪都應有「這次看到不一樣的東西」與「我下次想試另一種走法」的理由。
+- 不要把跨 run 成長寫成 checklist；最好讓玩家自然記得「上一輪我看到那件事，所以這輪我要早點去找某人」。
+
+### 跨 run 劇情解鎖：用完成紀錄開道具，再用道具組合開新線
+
+Roguelike 要鼓勵玩家跑多輪，可以把「這輪是否完成某劇情」轉成跨 run 的 unlock，再讓玩家用 unlocked item 進入下一段劇情。這種設計的目的不是叫玩家刷素材，而是把多輪探索變成有方向的推進。
+
+範例：
+
+1. 第一輪完成 A 線，解鎖 `item_a_memory`。
+2. 第二輪完成 B 線，解鎖 `item_b_memory`。
+3. 之後玩家在 pre-run 同時帶入 A/B 相關道具，或達成 A/B 對應 unlock 狀態，才會看到 C 線的入口。
+
+設計時要注意：
+
+- A、B 本身都要是完整且有趣的劇情，不要只是 C 的鑰匙。
+- C 必須明顯回收 A/B 的意義，讓玩家覺得「原來前兩輪看到的事在這裡合起來了」。
+- 用道具 gating 時要遵守後面的 Item 規則：loadout 道具適合做 perk、提示或對白變體；若要鎖核心劇情，應提供 alternative path，避免玩家感到「沒帶對道具就整段不能玩」。
+- 多輪條件最好有清楚的情感或世界觀理由。例如 A 線讓玩家理解某人的過去，B 線讓玩家知道某個制度真相，C 線才讓玩家有足夠資訊做出真正選擇。
+
+### 奧卡姆剃刀與契訶夫之槍
+
+作者要同時遵守兩個本質相同的原則：
+
+- **Occam's razor**：沒有意義的劇情、角色、道具、地點、設定，不要放進來。
+- **Chekhov's gun**：既然放進來了，就要賦予它意義，並在後續被使用、反轉、回收或造成情緒效果。
+
+換句話說：不要放「只是看起來豐富」的內容。每個元素都應該至少服務一件事：
+
+- 推動劇情
+- 揭露角色
+- 建立世界觀事實
+- 提供玩家選擇
+- 製造未來 payoff
+- 強化某種情緒或主題
+
+如果一個道具永遠不影響選擇、不改變對白、不揭露世界、不被任何角色在意，它就應該刪掉。反過來，如果某個奇怪道具、傳聞、習慣、地點被特別描寫，後面就要讓玩家理解它為什麼值得出現。
+
+### 作者自檢
+
+產生一組內容前先問：
+
+1. 玩家跑第二輪時，會期待看到什麼新東西？
+2. 這輪失敗或普通結局後，玩家是否得到足夠線索，知道下輪可以改變什麼？
+3. 隨機事件是在增加世界活性，還是在拖慢玩家看劇情？
+4. 成長、解鎖、稀有事件的節奏，會讓玩家幾輪內看到明顯進展？
+5. 新增的角色、道具、設定是否都有用途？如果拿掉，劇情是否沒有損失？
+6. 任何被特別描寫的元素，後面是否有 payoff？
+
+---
+
+## 角色設計：每個人都要有目的
+
+角色不是關係值容器。角色必須有穩定個性、可記憶的特徵，以及自己的生涯目的。即使是 NPC，也應該像是在主角看不到的地方繼續生活。
+
+### 個性與語氣
+
+`rolivino` 有 personality 設定，因此角色發言要貼近角色個性。這能協助 LLM 穩定角色形象，避免同一個角色在不同 event 裡變成不同人。
+
+寫角色時要注意：
+
+1. 個性要多樣化。若只有兩個主要角色，通常至少要有明確對比，例如一個外向、一個內向。
+2. 角色必須個性鮮明並令人喜歡。可以有缺點，但優點要蓋過缺點；缺點若只讓人厭煩，玩家不會想經營這條線。
+3. 角色要有意外性。特殊嗜好、怪習慣、口頭禪、反差技能、奇怪堅持，都能讓玩家記住他。
+4. 角色的語氣要可辨識。玩家不看 speaker 也應該大致猜得出誰在說話。
+
+### 生涯目的
+
+角色最重要的是「他人生想完成什麼」。這個目的會決定他如何行動、如何和主角互動、會被哪些事件推動。
+
+範例：
+
+- 想成為第一個平民魔法師的少女：她會主動追求知識、害怕階級制度、被禁書事件吸引。
+- 想把冒險者公會變成安全職場的老兵：他不只是給任務，也會阻止玩家送死。
+- 想證明自己不是家族附屬品的貴族少年：他在榮譽、友情、背叛事件中都會有強烈反應。
+
+如果角色沒有目的，他只能被劇情推著走；有目的，角色就能主動製造劇情。
+
+### 角色設計自檢問題
+
+建立或改寫角色時，至少回答：
+
+1. 這個角色的個性如何？對應哪些數值設定？和現有人物是否重複性太高？
+2. 這個角色的優點和缺點是什麼？缺點會不會讓他太討人厭？
+3. 這個角色的與眾不同之處是什麼？有什麼特殊嗜好、習慣、反差或記憶點？
+4. 這個角色人生的目的是什麼？
+5. 他會因為這個目的怎麼和主角互動？合作、利用、競爭、試探、保護，還是阻止？
+6. 他適合放進哪一類劇情：戀愛、友情、推理、冒險、成長、背叛、喜劇、恐怖？
+
+---
+
+## 劇情設計：先定目的、世界與改變
+
+劇情不是事件堆疊，而是讓玩家理解「過去發生了什麼」或「未來會因此變成什麼」。
+
+### 兩種基本劇情手法
+
+根據故事類型，劇情線通常有兩大類：
+
+1. **揭露過去發生過的事**：常用於推理、懸疑、世界真相、角色創傷。玩家的推進感來自「我更懂這個世界了」。
+2. **透過事件改變未來結果**：常用於戀愛、冒險、養成、戰爭、拯救世界。玩家的推進感來自「我的選擇讓事情變了」。
+
+這兩類可以混合。例如冒險故事中，玩家一邊解開古代王國滅亡原因，一邊決定現在的城市是否重蹈覆轍。
+
+### 手法、世界觀、故事目的要分開思考
+
+劇情手法、世界觀、故事目的彼此獨立，不要混在一起。
+
+- 世界觀可以是古代、現代、奇幻、科幻、校園、異世界，或混合。
+- 故事目的可以是溫馨感人、甜蜜戀愛、驚悚恐怖、拓展視野、諷刺制度、訴說某種價值觀。
+- 同一個世界觀可以寫不同目的：歡樂異世界、殘酷異世界、推理異世界、職場異世界都成立。
+
+### 產生劇情前必答
+
+產生一組 arc 或 event 前，先明確回答：
+
+1. 這個劇情的目的是什麼？要讓玩家感到溫馨、驚訝、害怕、甜蜜、後悔、振奮，還是理解某種價值？
+2. 這個世界的世界觀是怎樣的？它是殘酷、歡樂、荒謬、神秘，還是多面向？是否和劇情目的衝突？
+3. 這段劇情會告訴玩家哪些世界事實？過去發生了什麼？那是好事、壞事，還是曖昧難判斷？
+4. 劇情發生後，主角和其他角色有什麼不同？
+5. 玩家會得到什麼實質變化：flag、item、location、ending route、relationship、skill？
+6. 玩家會得到什麼心靈變化：信任、愧疚、同情、期待、警戒、愛意、成就感？
+
+### 好劇情的最低要求
+
+一條劇情線至少要有：
+
+- 明確開端：玩家知道有事發生，或得到一個值得追的線索。
+- 中段推進：每次事件都揭露新資訊或改變局勢，不只是重複聊天。
+- 角色立場：相關角色都因自己的目的而行動，不只是等主角觸發。
+- 結果回收：終點清楚告訴玩家結果如何，世界、角色或主角有什麼改變。
+
+---
+
+## 事件設計：誰在哪裡做什麼，然後造成什麼
+
+在 `rolivino` 中，Event 是 storylet，但從劇本角度看，事件最簡單的定義是：
+
+> 誰，在哪裡，做什麼；玩家看見或介入後，造成什麼結果。
+
+如果一個 event 回答不了這句話，它通常只是 filler。
+
+### 事件如何串成劇情
+
+完整劇情由一連串事件銜接：
+
+1. 開端提供線索：可以是一段隨機對話、道具說明、背景描述、別的事件中偶然遇見某人。
+2. 中段讓玩家選擇是否追下去：透過 action、location、relationship、item 或 flag 打開下一步。
+3. 斷點允許玩家自由行動：因為系統給玩家高自由度，事件之間應能停下來。若劇情必須連續，也要寫玩家中途放棄或錯過時的結果。
+4. 每一段都檢查前因後果：角色知道什麼、玩家知道什麼、世界狀態變了什麼，都不能互相衝突。
+5. 終點清楚回收：玩家必須知道結果如何，不能只停在「似乎有什麼改變」。
+
+### Pre-action luck 的使用
+
+為了滿足 pre-action luck，事件起點可以設計成「隨機出現一個突然可執行的 action」，讓玩家看到機會後再決定是否挑選。
+
+範例：
+
+- 早晨 forced/random event 告訴玩家：「今天公會來了一位外地書商。」
+- 接著在 `guild_hall` 開啟限時 action：「詢問書商的封印拓本」。
+- 玩家可以選擇花 stamina/mana 去追這條線，也可以放棄去做別的事。
+
+這種隨機是好的，因為它在玩家行動前揭示機會；不是玩家花費資源後才隱藏判定成功或失敗。
+
+### 事件設計自檢問題
+
+寫每個 event 時，至少檢查：
+
+1. 這件事是誰造成的？他為什麼會這麼做？
+2. 發生地點合理嗎？如果換地點，事件是否還成立？
+3. 玩家在事件前得到什麼線索？知道為什麼要關心嗎？
+4. 事件後改變了什麼：flag、relationship、resource、item、location、ending route？
+5. 下一個事件如何知道這件事已發生？用 `event_seen_this_run`、`flag_set`、relationship gate，還是 item gate？
+6. 如果玩家中途不追了，劇情是否有合理沉默、錯過或替代事件？
+7. 終點事件是否清楚告訴玩家結果，而不是只給一段抽象旁白？
+
+---
+
+## Engine 映射規則：個性、Choice 與 Effect
+
+這一組規則處理「劇本意圖如何映射到 engine 狀態」。重點是：玩家主動選擇應該塑造角色，世界反應則可以讀取角色狀態；Choice / Effect / Condition 要讓玩家感覺因果清楚，而不是像在反推數值表。
+
+### 設計準則：個性是結果，不是 active 條件
 
 **精確版**：個性軸不該決定**主角主動做什麼**（active），但**可以**影響**世界對主角的反應**（passive）。
 
@@ -22,7 +234,7 @@
 
 **為什麼？** 玩家選擇 Choice / Action 是**塑造**主角個性的方式。如果 Choice 的可選性又被當下個性 gate，會強迫玩家反推自己的個性值，破壞心理測驗式體驗。但「某個學長願不願意搭理你」這種**世界對你的反應**自然受你個性影響——這是隱性的、玩家不需反推就能感覺到。
 
-### 範例（合規）
+#### 範例（合規）
 
 ```jsonc
 // Event：嚴肅學長只在守規矩玩家身上發生
@@ -50,7 +262,7 @@
 }
 ```
 
-### 範例（違反）
+#### 範例（違反）
 
 ```jsonc
 // ❌ Choice 不該被個性 gate
@@ -64,7 +276,7 @@
 
 ---
 
-## 個性數學模型：cached vector + 不對稱阻力
+### 個性數學模型：cached vector + 不對稱阻力
 
 引擎不保留 personality history 的滑動視窗。`personality_vector` 是單一 cached 狀態，每個 `personality_impact` effect 用以下公式更新：
 
@@ -105,11 +317,11 @@ For axis A on impact i:
 
 ---
 
-## 設計準則：Choice 條件要設遠一點
+### 設計準則：Choice 條件要設遠一點
 
 「一開始就通過」的條件**沒有意義**。Choice.requires 應該反映**玩家累積的真實狀態**。
 
-### 好的條件
+#### 好的條件
 
 ```
 relationship_in_range  你和這個人關係要夠好才能約他出門
@@ -120,13 +332,13 @@ resource_in_range      要有錢 / 體力 / 時間
 item_grant 後的 flag   持有某 item 才能解鎖
 ```
 
-### 壞的條件
+#### 壞的條件
 
 - `personality_in_range`（見上一節）
 - 純 `turn_in_range` 沒搭配其他（用得 lazy）
 - 起始狀態剛好就過的（如 `expression >= 0` 對新玩家就過）
 
-### Pattern：建立距離
+#### Pattern：建立距離
 
 ```
 turn 1:  「想自我介紹給班花」  ← 永遠可選（建立關係）
@@ -139,7 +351,7 @@ turn 15: 「告白」               ← requires relationship >= 80（接近親�
 
 ---
 
-## 設計準則：unmet_hint 用敘述句、不顯示數字
+### 設計準則：unmet_hint 用敘述句、不顯示數字
 
 當 Choice 的 requires 沒滿足而 grayed，可以用 `unmet_hint` 給玩家**描述性提示**：
 
@@ -153,7 +365,11 @@ turn 15: 「告白」               ← requires relationship >= 80（接近親�
 
 ---
 
-## 設計準則：隨機事件要有情境條件
+## Event / Storylet 規則：觸發、隨機、重複與文本
+
+這一組規則處理 `Event` 作為 storylet 時的設計方式：什麼時候觸發、如何限制重複、隨機性應該放在哪裡、Scene/Choice 怎麼寫，以及 Effect/Branch 的執行順序。
+
+### 設計準則：隨機事件要有情境條件
 
 **「校貓擋路」不會在教室裡發生。**
 
@@ -169,7 +385,7 @@ turn 15: 「告白」               ← requires relationship >= 80（接近親�
 
 ---
 
-## 設計準則：限制重複頻率
+### 設計準則：限制重複頻率
 
 `max_occurrences_per_run` 用來避免**同一個隨機事件在一輪重複到玩家厭煩**。
 
@@ -182,7 +398,7 @@ turn 15: 「告白」               ← requires relationship >= 80（接近親�
 
 ---
 
-## Probability Tier（隨機事件機率分級）
+### Probability Tier（隨機事件機率分級）
 
 不同強度的事件對應不同 probability tier：
 
@@ -197,25 +413,25 @@ turn 15: 「告白」               ← requires relationship >= 80（接近親�
 
 ---
 
-## Event 的三種型態
+### Event 的三種型態
 
 實作上是 `forced` flag 與 `probability` 的組合。三種常見模式：
 
-### Forced event
+#### Forced event
 ```
 forced: true
 probability: (忽略)
 ```
 Turn-start 強制觸發。用於儀式性事件、phase 切換的固定劇情、tutorial。
 
-### Natural event
+#### Natural event
 ```
 forced: false（預設）
 probability: 1（預設）
 ```
 Conditions 滿足必然觸發。多數劇情事件屬於這種——玩家做特定 action / 處於特定情境 → 事件發生。
 
-### Random event
+#### Random event
 ```
 forced: false
 probability: < 1
@@ -225,7 +441,7 @@ max_occurrences_per_run: 設定 cap
 
 ---
 
-## Effects 套用順序有意義
+### Effects 套用順序有意義
 
 `Effect[]` 是 reducer fold——按陣列順序套用，後面的 effect 看得到前面 effect 改完的 state。
 
@@ -240,7 +456,7 @@ max_occurrences_per_run: 設定 cap
 
 ---
 
-## Choice → Effects → Branch 的順序
+### Choice → Effects → Branch 的順序
 
 玩家選了 choice 後：
 1. Choice.effects 套用（state 變動）
@@ -251,7 +467,7 @@ max_occurrences_per_run: 設定 cap
 
 ---
 
-## once_per_run vs once_per_save
+### once_per_run vs once_per_save
 
 | 屬性 | 用途 | 引擎自動管理 |
 |---|---|---|
@@ -262,7 +478,7 @@ max_occurrences_per_run: 設定 cap
 
 ---
 
-## Scene 寫作慣例
+### Scene 寫作慣例
 
 - `speaker`：character_id 給角色對白，`'narrator'` 給旁白，`undefined` 給純描述
 - `portrait_state`：character 的 portrait 變體（'smile' / 'shocked' / 'thoughtful'⋯）；speaker 是 narrator/undefined 時忽略
@@ -271,7 +487,7 @@ max_occurrences_per_run: 設定 cap
 
 ---
 
-## Choice 寫作慣例
+### Choice 寫作慣例
 
 - `id`：在所屬 event 內唯一。replay log + 未來 aggregate stats（「N% 玩家選此選項」）會用到
 - `text`：以**第一人稱動作**開頭，像「認真聽他說」「舉手問他」「裝沒看到」——不要 meta 化（如「選擇 A」）
@@ -280,7 +496,7 @@ max_occurrences_per_run: 設定 cap
 
 ---
 
-## Event = Storylet（rolivino 的命名選擇）
+### Event = Storylet（rolivino 的命名選擇）
 
 VN + roguelike 結合的學術 / 業界術語常稱「**storylet**」（Failbetter《Fallen London》發明、《Wildermyth》延伸的 modular narrative unit）。**rolivino 的 `Event` 就是 storylet**——只是叫不同名字。
 
@@ -296,7 +512,7 @@ VN + roguelike 結合的學術 / 業界術語常稱「**storylet**」（Failbett
 | Pearl（劇情）/ String（系統迴圈）| Event = pearl；map+actions+turn loop = string |
 | Dynamic casting（角色綁定） | v1 hard-code `character_id`；v1.5 加 `cast_roles` ADR |
 
-### 弱 Storylet 的 lint warnings
+#### 弱 Storylet 的 lint warnings
 
 Content lint 應 warn 以下 anti-pattern：
 
@@ -305,7 +521,7 @@ Content lint 應 warn 以下 anti-pattern：
 - **Once-per-run 缺元資料**：once_per_run=true 但無 arc_id / tags → warn（孤兒事件難管理）
 - **Route event 缺 guard**：Arc 內的 events 缺 `flag_not_set` 或 `event_seen_this_run` → warn（會無限重複）
 
-### 設計指引
+#### 設計指引
 
 寫一個新 event 時的 self-check：
 
@@ -315,24 +531,24 @@ Content lint 應 warn 以下 anti-pattern：
 
 ---
 
-## Pre-action Randomness（Setting 用、Pre-act）
+### Pre-action Randomness（Setting 用、Pre-act）
 
 VN + Roguelike 設計準則：**隨機性應該設置 context（玩家做選擇之前），而不是 punishing post-choice 隱藏 RNG**。
 
-### 好的隨機（pre-action）
+#### 好的隨機（pre-action）
 
 - 隨機 daily rumor 出現（玩家還沒選地點）→ 玩家**看到**之後再決定走哪
 - 當天可用的 companion 變化（玩家還沒選 action）→ 玩家**看到**清單再選
 - Turn-start 隨機 weather modifier（影響資源 / 個性 trigger）→ 玩家**看到**之後決定怎麼利用
 - Random natural event 在 action 後觸發（pre-choice random，不是 hidden post-choice 判定）
 
-### 不好的隨機（post-action hidden）
+#### 不好的隨機（post-action hidden）
 
 - 玩家選「告白」→ 隱藏 RNG 決定成功 / 失敗 → 玩家無法策略
 - 玩家花 expensive resource 做某 action → 隱藏 roll 把 effect 砍半 → 純挫折
 - 玩家做某 choice → 隱藏 weighted choice 跳轉 → 看不到因果
 
-### 含意
+#### 含意
 
 - **Event probability 是 pre-action**（natural scan 在 action 之後 / before next 玩家輸入）— OK
 - **Choice.requires** 過了就過了，**不**該再有「但 30% 機率失敗」的隱藏判定
@@ -341,17 +557,21 @@ VN + Roguelike 設計準則：**隨機性應該設置 context（玩家做選擇�
 
 ---
 
-## 為什麼引擎不提供 first-class「Intel」型別
+## 跨 Run、道具、Arc 與內容組織規則
+
+這一組規則處理 run 與 run 之間如何累積、哪些內容可以被 item gate、Arc 如何組織、Event id 如何命名，以及 companion-targeted effects 的上下文限制。核心目標是：讓多輪探索有推進感，但避免把 VN 劇情變成刷道具 checklist。
+
+### 為什麼引擎不提供 first-class「Intel」型別
 
 歷史上引擎曾考慮把跨 run 玩家知識做成 first-class `Intel` content type — 玩家在 codex 看條目、帶進 run 後解鎖事件 / 場景。**這個設計被否決。**
 
-### 原因
+#### 原因
 
 > 你帶了 Intel 卡給主角，卻是給玩家參考說你解鎖了什麼，那不是反而很出戲嗎？通常是變成一個 perk（例如每週多一格時間），反而不太應該用這個來篩劇情，因為會有很重的「我就是靠上一輪這個道具進到這裡的」之類的作業感。
 
 問題不是「引擎缺少表達跨 run 知識的型別」，而是「**把跨 run 知識做成可篩劇情的 gating 機制本身就會破壞沈浸感**」。
 
-### 現有設計如何替代
+#### 現有設計如何替代
 
 | 跨 run 知識的需求 | 現有機制 |
 |---|---|
@@ -362,7 +582,7 @@ VN + Roguelike 設計準則：**隨機性應該設置 context（玩家做選擇�
 
 「玩家記得、主角不記得」的張力由**玩家腦袋 + 自由策略選擇**實現，**不**透過遊戲內顯式 UI 展示「你解鎖了哪些 Intel」。後者會把探索感換成 checklist 感。
 
-### 對作者的含意
+#### 對作者的含意
 
 - 不要在內容裡寫「玩家曾解鎖某 Intel 才能看到此事件」這種 gate
 - 跨 run effect 用 Item 表達（永久 perk）或 Achievement → unlock_item（庫擴增）
@@ -371,28 +591,28 @@ VN + Roguelike 設計準則：**隨機性應該設置 context（玩家做選擇�
 
 ---
 
-## Item 三分類與劇情 gating 規則
+### Item 三分類與劇情 gating 規則
 
 引擎支援三類 item，每類劇情 gating 規則不同：
 
-### Category A — Loadout（Pre-run 帶入）
+#### Category A — Loadout（Pre-run 帶入）
 - effects 只能是純機制 perks（resource_*_modifier、skill_starting_modifier 等）
 - **絕對禁止** gate 劇情：不可在 effects 裡 set flag、queue event；其他內容也不該用 `item_in_loadout` 條件鎖事件 / choice 整段內容
 - 唯一允許的「item_in_loadout 引用」：對白變體（如 NPC「我看你今天帶了 X」）— 這是 narrative dressing，不是 gating
 - **為什麼？** Loadout 來自跨 run，用它 gate 劇情 = 玩家會感受「我必須先去刷出 item 才能看這段」的作業感
 
-### Category B — Passive（in-run 取得，被動效果）
+#### Category B — Passive（in-run 取得，被動效果）
 - 玩家在 run 中透過事件 / shop 取得，effects 持續生效（while held + activation_conditions 滿足）
 - 可以是純機制（modifier-style）或 0-effect 的「key 道具」（純粹用於被檢查）
 - **可以** gate 劇情：location 用 `item_in_inventory` 條件解鎖、event 用該條件觸發、choice 用該條件 require
 - 為何 B 可以 gate？因為 item 是 in-run 取得，gating 等於「先做 X 才能解鎖 Y」這種**run 內的進展感**，不是跨 run 的作業感
 
-### Category C — Consumable（in-run 使用後消耗）
+#### Category C — Consumable（in-run 使用後消耗）
 - 玩家透過 use_item Intent 主動使用、effects 一次性、count -1
 - **可以** gate 劇情：常見模式「給某 NPC X」「用 X 開鎖」
 - 同 B：in-run 進展感、不是作業感
 
-### 速查
+#### 速查
 
 | 條件 | 用在 | 允許嗎 |
 |---|---|---|
@@ -402,7 +622,7 @@ VN + Roguelike 設計準則：**隨機性應該設置 context（玩家做選擇�
 
 ---
 
-## Arc 編寫慣例（dev-time metadata）
+### Arc 編寫慣例（dev-time metadata）
 
 `Event` 有三個 dev-time 欄位**不影響 runtime**：
 
@@ -412,25 +632,25 @@ VN + Roguelike 設計準則：**隨機性應該設置 context（玩家做選擇�
 | `sequence_index?: number` | arc 內事件的建議順序（visualization / lint 用） |
 | `tags?: string[]` | 自由分類 |
 
-### Arc 是什麼
+#### Arc 是什麼
 
 在內容上，「arc」 = 圍繞同一主題或角色的一連串相關 events。例：
 - `arc_id: "chen_friendship"` — 與陳學長的友情線
 - `arc_id: "extreme_underground"` — 校園地下王極端結局線
 - `arc_id: "main_story"` — 跨多週的主線
 
-### 為什麼 Runtime 不讀 arc
+#### 為什麼 Runtime 不讀 arc
 
 Runtime 只看 trigger / effects，不在乎 arc 結構。原因：保持引擎泛用——arc 是內容組織概念、不是行為機制。
 
-### Arc 對 dev / lint / authoring 的好處
+#### Arc 對 dev / lint / authoring 的好處
 
 - **Content lint** 規則：`arc_id 相同的 events 應有 sequence_index 形成 chain`
 - **Visualization tool**：把 arc 視覺化為流程圖（哪個 event 接哪個）
 - **LLM batching**：產生同 arc 內容時保持人物語感、節奏一致
 - **Voice consistency check**：傳同 arc_id 所有 events 給 LLM 做整體 review
 
-### 實務建議
+#### 實務建議
 
 - **小 arc**（≤ 5 events）：用同 arc_id + sequence_index 標即可
 - **大 arc**（> 10 events）：考慮拆成子 arc（如 `chen_friendship_act1` / `_act2` / `_climax`）
@@ -464,7 +684,7 @@ Runtime 只看 trigger / effects，不在乎 arc 結構。原因：保持引擎�
 
 ---
 
-## item_in_loadout — 嚴格使用規則
+### item_in_loadout — 嚴格使用規則
 
 `Condition.item_in_loadout` 檢查玩家在 pre-run 是否帶了某 item。**強大但容易導致作業感**——以下規則由 lint 強制：
 
@@ -479,7 +699,7 @@ Runtime 只看 trigger / effects，不在乎 arc 結構。原因：保持引擎�
 
 `item_in_inventory`（Category B/C）任意 context 都允許（in-run 取得，沒作業感問題）。
 
-### 正面範例（OK）
+#### 正面範例（OK）
 
 ```jsonc
 // NPC 對白變體（dialog dressing only）
@@ -511,7 +731,7 @@ Runtime 只看 trigger / effects，不在乎 arc 結構。原因：保持引擎�
 
 兩個 events 同 arc，覆蓋 with/without loadout 兩個分支 → lint pass。
 
-### 反面範例（不行）
+#### 反面範例（不行）
 
 ```jsonc
 // ❌ 沒有 alternative — 沒帶 charm 玩家完全看不到此事件
@@ -524,7 +744,7 @@ Runtime 只看 trigger / effects，不在乎 arc 結構。原因：保持引擎�
 
 ---
 
-## Shop 設計規則
+### Shop 設計規則
 
 `Shop.listings` 中允許的 item 類型受 v1 規則限制：
 
@@ -534,7 +754,7 @@ Runtime 只看 trigger / effects，不在乎 arc 結構。原因：保持引擎�
 4. **Consumable** 購買累加 in_run_inventory 的 quantity
 5. **Price 解析順序**：`ShopListing.price` > `Item.default_price`；兩者皆無 → content lint error
 
-### 範例
+#### 範例
 
 ```jsonc
 // content/shops/convenience_store.json
@@ -559,7 +779,7 @@ Runtime 只看 trigger / effects，不在乎 arc 結構。原因：保持引擎�
 
 ---
 
-## Event ID 命名 convention
+### Event ID 命名 convention
 
 Event id 字典序 = forced scan + natural scan 的觸發順序。**改 id = 改 runtime 行為**。建議命名空間：
 
@@ -571,13 +791,13 @@ Event id 字典序 = forced scan + natural scan 的觸發順序。**改 id = 改
 | `ev_900_random_<name>` | Random / filler events |
 | `ev_999_<name>` | True-end gate events |
 
-### 為什麼這樣分
+#### 為什麼這樣分
 
 - 數字 prefix 確保 forced scan 先 fire 全局 ritual（ev_000_*）→ 再 fire arc events（ev_100_*）→ ⋯
 - 數字保留中間段（ev_200_/300_/400_）給未來插入新類別不用大幅 rename
 - Arc 內 sequence_index 仍然是建議順序（runtime 不讀），但 prefix 數字確保正確的 turn-start scan 順序
 
-### Lint 規則
+#### Lint 規則
 
 - Event id 不符 prefix pattern → warn
 - 同前綴 + 同 arc_id 缺 sequence_index → warn
@@ -585,7 +805,7 @@ Event id 字典序 = forced scan + natural scan 的觸發順序。**改 id = 改
 
 ---
 
-## Companion effects 用法限制
+### Companion effects 用法限制
 
 `relationship_add_companions` / `relationship_set_companions` 從 `RunState.current_action_companion_ids` 取目標：
 
@@ -595,7 +815,7 @@ Event id 字典序 = forced scan + natural scan 的觸發順序。**改 id = 改
 - ❌ 用在 **forced events** at turn-start：current_action_companion_ids 已 reset = [], 套了等於 no-op（lint warn）
 - ⚠️ 用在 **queued events**：fire 時 current_action_companion_ids 仍是該 turn 最後一次 action 的 companions（合理）；queue 跨 turn 則為 no-op
 
-### Lint 規則
+#### Lint 規則
 
 - `_companions` effect 用在 forced events（forced=true）→ warn（沒 companion context）
 - `_companions` effect 用在 turn-start scan 觸發的 events → warn
@@ -604,18 +824,22 @@ Event id 字典序 = forced scan + natural scan 的觸發順序。**改 id = 改
 
 ---
 
-## Custom Handler Governance
+## 擴充與治理規則
+
+這一組規則處理 engine 不直接支援的玩法或判定：什麼時候可以用 custom handler、handler 要怎麼命名與測試，以及未來要如何嵌入小遊戲或特殊 UI。
+
+### Custom Handler Governance
 
 `Condition.custom` / `Effect.custom` / `ScoreFormula.custom` 是引擎的 escape hatch — 內容創作者能透過它表達引擎不直接支援的邏輯。**強大但危險**。
 
-### 強制規則
+#### 強制規則
 
 1. **Namespace by universe id**：handler 註冊時帶 universe id（同名 handler 在不同 universe 可獨立實作）
 2. **必須註冊**：未註冊的 custom handler id 在 content lint 階段直接 error
 3. **必須有單元測試**：同 PR 必須附 handler 的測試（覆蓋 happy path + 邊界）
 4. **必須有文件**：handler 的 purpose / args / 回傳值需在 `docs/custom_handlers.md`（暫未存在；首次用 custom 時建立）
 
-### Handler ID 命名規則
+#### Handler ID 命名規則
 
 **Handler id 表達 mechanic、不表達 setting noun。**
 
@@ -628,14 +852,14 @@ Event id 字典序 = forced scan + natural scan 的觸發順序。**改 id = 改
 | `met_chen_at_library` | ❌ 寫死角色 + 地點 → 應寫成複合 Condition |
 | `university_credit_check` | ❌ "university" / "credit" 是 setting noun |
 
-### Content lint 規則
+#### Content lint 規則
 
 未來 lint CLI 會強制：
 - handler id 含 universe-banned setting noun（如 `exam` / `club` / `university` / `magic`）→ warn
 - 引用未註冊的 handler id → error
 - handler 有註冊但無測試 → warn
 
-### 何時用 custom
+#### 何時用 custom
 
 **用之前先問**：能用 typed Condition / Effect / ScoreFormula 表達嗎？
 
@@ -653,11 +877,11 @@ Event id 字典序 = forced scan + natural scan 的觸發順序。**改 id = 改
 
 ---
 
-## 引擎擴充點 — 嵌入小遊戲 / 自訂玩法
+### 引擎擴充點 — 嵌入小遊戲 / 自訂玩法
 
 引擎核心是 VN-style scenes/choices，但設計時預留三條擴充路徑：
 
-### 路徑 A — Custom Effect / Condition（無 UI、最輕量）
+#### 路徑 A — Custom Effect / Condition（無 UI、最輕量）
 
 ```jsonc
 { "kind": "custom", "effect_id": "your_custom_logic", "args": { ... } }
@@ -665,7 +889,7 @@ Event id 字典序 = forced scan + natural scan 的觸發順序。**改 id = 改
 
 引擎啟動時註冊 handler。適合：一次性 game-specific 計算、複合條件、特殊獎勵流程。**沒有自己的 UI 渲染**。
 
-### 路徑 B — Action 子類型擴充（小遊戲、商店 sub-UI）
+#### 路徑 B — Action 子類型擴充（小遊戲、商店 sub-UI）
 
 未來 Action 可以是 discriminated union：
 ```typescript
@@ -677,11 +901,11 @@ type Action =
 
 執行時 engine dispatch：standard 走一般流程、mini_game 把控制權給 registered handler、shop 開商店面板。**有獨立 UI**。
 
-### 路徑 C — Event 子類型擴充（事件中嵌小遊戲）
+#### 路徑 C — Event 子類型擴充（事件中嵌小遊戲）
 
 同樣 Event 可以 discriminated：standard event 用 scenes/choices；special-kind event 自訂 mini-game playback。intro_scenes → mini-game → outcomes_resolver 套對應 effects。
 
-### 何時用哪條
+#### 何時用哪條
 
 | 需求 | 用路徑 |
 |---|---|
@@ -695,7 +919,9 @@ type Action =
 
 ---
 
-## 設計準則：Random event 的條件範例（修正版「校貓擋路」）
+## 附錄：範例
+
+### 設計準則：Random event 的條件範例（修正版「校貓擋路」）
 
 ```json
 {
