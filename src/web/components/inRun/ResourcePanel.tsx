@@ -16,25 +16,7 @@ interface Props {
   progress: PlayerProgress;
 }
 
-const RESOURCE_COLORS: Record<string, string> = {
-  hp: '#ef4444',
-  health: '#ef4444',
-  life: '#ef4444',
-  stamina: '#22c55e',
-  energy: '#22c55e',
-  mana: '#3b82f6',
-  mp: '#3b82f6',
-  time: '#f59e0b',
-  coin: '#eab308',
-  coins: '#eab308',
-  money: '#eab308',
-  gold: '#eab308',
-};
-
-function colorForResource(id: string): string {
-  const normalized = id.toLowerCase();
-  return RESOURCE_COLORS[normalized] ?? '#a78bfa';
-}
+import { resourceBarColor } from './resourceColor';
 
 export function ResourcePanel({ bundle, run, progress }: Props) {
   const { loc } = useI18n();
@@ -80,18 +62,13 @@ export function ResourcePanel({ bundle, run, progress }: Props) {
           const pct = hasMax && cap > 0 ? Math.max(0, Math.min(100, (current / cap) * 100)) : 0;
           const value = hasMax ? `${current} / ${cap}` : `${current}`;
           return (
-            <div
-              key={r.id}
-              className="rl-resource-bar"
-              data-resource={r.id}
-              style={{ ['--resource-color' as keyof object]: colorForResource(r.id) }}
-            >
+            <div key={r.id} className="rl-resource-bar" data-resource={r.id}>
               <span className="rl-resource-bar__label">{loc(r.label)}</span>
               {hasMax ? (
                 <span className="rl-resource-bar__track">
                   <span
                     className="rl-resource-bar__fill"
-                    style={{ ['--fill' as keyof object]: `${pct}%` } as React.CSSProperties}
+                    style={{ width: `${pct}%`, background: resourceBarColor(r) }}
                   />
                   <span className="rl-resource-bar__value">{value}</span>
                 </span>

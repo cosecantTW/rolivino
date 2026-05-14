@@ -10,6 +10,7 @@ import type { PlayerProgress } from '../../../types/progress';
 import type { RunState } from '../../../types/runstate';
 import type { UniverseBundle } from '../../api';
 import { useI18n } from '../../i18n';
+import { resourceBarColor } from './resourceColor';
 
 interface Props {
   bundle: UniverseBundle;
@@ -88,7 +89,10 @@ export function StatusModal({ bundle, run, progress, onClose }: Props) {
                 </div>
                 {hasMax && (
                   <div className="rl-status-modal__resource-track">
-                    <div className="rl-status-modal__resource-fill" style={{ width: `${pct}%` }} />
+                    <div
+                      className="rl-status-modal__resource-fill"
+                      style={{ width: `${pct}%`, background: resourceBarColor(r) }}
+                    />
                   </div>
                 )}
               </div>

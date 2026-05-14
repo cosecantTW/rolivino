@@ -123,11 +123,22 @@ export function InRunShell({ bundle, session, progress, dispatch, onAbandon }: P
     dispatch({ kind: 'move_to_location', location_id: toLocationId });
   }
 
-  /** Pre-compute every conversion that would touch state on end_turn. The
-   *  modal trigger uses the full list (so the player is warned when leftover
-   *  resources will be dropped on the floor); the modal display filters to
-   *  positive-gain rows so we never show 「+0 stamina」 misleadingly. */
+  /**
+   * Pre-compute end-of-turn conversions.
+   *
+   * Per the universe taxonomy: the **time resource** (ResourceType.kind === 'time')
+   * drives the trigger. If it's at 0, end_turn doesn't prompt — there's nothing
+   * left to convert. If it's > 0, we prompt the player and list every conversion
+   * whose `from` is the time resource and whose `actualGain > 0`. Bounded targets
+   * already at max are skipped from the display but still consume time on the
+   * engine side.
+   *
+   * When no time resource is declared we fall back to the previous behaviour
+   * (any conversion with from > 0 triggers).
+   */
+  const timeResource = bundle.universe.resource_types.find((r) => r.kind === 'time');
   const conversionEntries = (bundle.universe.turn.end_turn_conversions ?? [])
+    .filter((conv) => (timeResource ? conv.from_resource_id === timeResource.id : true))
     .map((conv) => {
       const fromAmt = run.resources[conv.from_resource_id] ?? 0;
       if (fromAmt <= 0) return null;
@@ -148,6 +159,11 @@ export function InRunShell({ bundle, session, progress, dispatch, onAbandon }: P
       (x): x is { conv: EndTurnConversion; fromAmt: number; actualGain: number } => x !== null,
     );
   const gainfulEntries = conversionEntries.filter((e) => e.actualGain > 0);
+  /** Whether the confirmation modal should pop. Time resource > 0 is the
+   *  authoritative trigger when one is declared; otherwise fall back. */
+  const shouldConfirmEndTurn = timeResource
+    ? (run.resources[timeResource.id] ?? 0) > 0
+    : conversionEntries.length > 0;
 
   function doEndTurn() {
     const fromLocationName = loc(currentLocation?.name, run.current_location_id);
@@ -177,10 +193,7 @@ export function InRunShell({ bundle, session, progress, dispatch, onAbandon }: P
 
   function handleEndTurn() {
     if (dialog || pendingAction) return;
-    // Warn whenever any from-resource will be drained, even if the to-resource
-    // is already capped and nothing tangible is gained — the player still
-    // loses time/etc and should know.
-    if (conversionEntries.length > 0) {
+    if (shouldConfirmEndTurn) {
       setPendingEndTurn(true);
       return;
     }

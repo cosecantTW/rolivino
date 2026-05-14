@@ -208,6 +208,8 @@ export const Universe = z.object({
       label: LocalizedString,
       per_turn_amount: z.number(),
       max: z.number().optional(),
+      kind: z.enum(['time', 'bounded', 'unbounded']).optional(),
+      color: z.string().optional(),
     }),
   ),
   constants: z.object({

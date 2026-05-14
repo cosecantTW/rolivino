@@ -130,31 +130,56 @@ export function ActionRibbon({ bundle, run, progress, location, disabled, onExec
         })}
       </div>
 
-      {preview && previewInfo && (
-        <div
-          className="rl-ribbon__popover"
-          role="tooltip"
-          style={{
-            position: 'fixed',
-            left: preview.rect.left,
-            top: preview.rect.top - 12,
-            transform: 'translateY(-100%)',
-            minWidth: Math.max(220, preview.rect.width),
-            maxWidth: 320,
-          }}
-        >
-          <div className="rl-ribbon__popover-title">{loc(preview.action.label)}</div>
-          {(preview.action.effect_hint || preview.action.description) && (
-            <div className="rl-ribbon__popover-desc">
-              {loc(preview.action.effect_hint ?? preview.action.description)}
+      {preview &&
+        previewInfo &&
+        (() => {
+          // Center the popover horizontally over the card and anchor its bottom
+          // 12px above the card. Clamp the centred position so the popover stays
+          // fully on screen — important on narrow viewports where a card near the
+          // edge would otherwise pull the popover off-screen and overlap
+          // neighbouring cards.
+          const POPOVER_WIDTH = 280;
+          const MARGIN = 12;
+          const viewportWidth = typeof window !== 'undefined' ? window.innerWidth : 480;
+          const viewportHeight = typeof window !== 'undefined' ? window.innerHeight : 800;
+          const cardCenter = preview.rect.left + preview.rect.width / 2;
+          const halfWidth = POPOVER_WIDTH / 2;
+          const clampedCenter = Math.min(
+            Math.max(cardCenter, MARGIN + halfWidth),
+            viewportWidth - MARGIN - halfWidth,
+          );
+          const left = clampedCenter - halfWidth;
+          // Anchor the bottom of the popover MARGIN above the card. Use viewport
+          // height minus card-top so the popover grows upward without translateY
+          // tricks (translateY was unreliable when the action card was near the
+          // bottom of the viewport).
+          const bottom = viewportHeight - preview.rect.top + MARGIN;
+          return (
+            <div
+              className="rl-ribbon__popover"
+              role="tooltip"
+              style={{
+                position: 'fixed',
+                left,
+                bottom,
+                width: POPOVER_WIDTH,
+              }}
+            >
+              <div className="rl-ribbon__popover-title">{loc(preview.action.label)}</div>
+              {(preview.action.effect_hint || preview.action.description) && (
+                <div className="rl-ribbon__popover-desc">
+                  {loc(preview.action.effect_hint ?? preview.action.description)}
+                </div>
+              )}
+              {previewInfo.costs && (
+                <div className="rl-ribbon__popover-cost">{previewInfo.costs}</div>
+              )}
+              {!previewInfo.info.available && previewInfo.info.reason && (
+                <div className="rl-ribbon__popover-reason">{previewInfo.info.reason}</div>
+              )}
             </div>
-          )}
-          {previewInfo.costs && <div className="rl-ribbon__popover-cost">{previewInfo.costs}</div>}
-          {!previewInfo.info.available && previewInfo.info.reason && (
-            <div className="rl-ribbon__popover-reason">{previewInfo.info.reason}</div>
-          )}
-        </div>
-      )}
+          );
+        })()}
     </div>
   );
 }

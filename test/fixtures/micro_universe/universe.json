@@ -27,8 +27,15 @@
   "skill_types": [{ "id": "study", "label": "Study", "initial_value": 0, "max": 100 }],
   "reputation_circles": [{ "id": "peers", "name": "Peers" }],
   "resource_types": [
-    { "id": "time", "label": "Time", "per_turn_amount": 3, "max": 3 },
-    { "id": "money", "label": "Coin", "per_turn_amount": 0 }
+    {
+      "id": "time",
+      "label": "Time",
+      "per_turn_amount": 3,
+      "max": 3,
+      "kind": "time",
+      "color": "#f59e0b"
+    },
+    { "id": "money", "label": "Coin", "per_turn_amount": 0, "kind": "unbounded" }
   ],
   "constants": {
     "personality_resistance_along": 0.7,

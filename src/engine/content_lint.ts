@@ -635,6 +635,50 @@ export function lintContent(
     }
   }
 
+  // Resource taxonomy + end_turn_conversion rules.
+  const timeResources = universe.resource_types.filter((r) => r.kind === 'time');
+  if (timeResources.length > 1) {
+    err(
+      state,
+      'universe.json [resource_types]',
+      `at most one resource may have kind="time" (found ${timeResources.length}: ${timeResources
+        .map((r) => r.id)
+        .join(', ')})`,
+    );
+  }
+  const timeResourceId = timeResources[0]?.id;
+  for (const conv of universe.turn.end_turn_conversions ?? []) {
+    if (!state.ids.resources.has(conv.from_resource_id)) {
+      err(
+        state,
+        'universe.json [turn.end_turn_conversions]',
+        `from_resource_id "${conv.from_resource_id}" not found`,
+      );
+    }
+    if (!state.ids.resources.has(conv.to_resource_id)) {
+      err(
+        state,
+        'universe.json [turn.end_turn_conversions]',
+        `to_resource_id "${conv.to_resource_id}" not found`,
+      );
+    }
+    if (timeResourceId && conv.from_resource_id !== timeResourceId) {
+      warn(
+        state,
+        'universe.json [turn.end_turn_conversions]',
+        `from_resource_id "${conv.from_resource_id}" is not the declared time resource ("${timeResourceId}"); conversions are typically driven by the time resource`,
+      );
+    }
+    const toRes = universe.resource_types.find((r) => r.id === conv.to_resource_id);
+    if (toRes && toRes.kind === 'unbounded') {
+      warn(
+        state,
+        'universe.json [turn.end_turn_conversions]',
+        `to_resource_id "${conv.to_resource_id}" is unbounded; conversions should target a bounded resource`,
+      );
+    }
+  }
+
   // Surface custom handler ids so harness authors register them.
   const allCustom = [
     ...[...state.custom.predicates].map((id) => `predicate:${id}`),

@@ -29,12 +29,29 @@ export interface ReputationCircle {
   name: LocalizedString;
 }
 
+/**
+ * Resource taxonomy. Drives UI rendering and end-of-turn semantics.
+ *  - 'time'      : AP-style per-turn budget. **At most one per universe.** Bar with color.
+ *                  end_turn_conversions consume from this resource only.
+ *  - 'bounded'   : HP / MP / Stamina-style. Has max. Bar with color.
+ *  - 'unbounded' : Money / points / score. No max declared (engine clamps to an internal
+ *                  hard cap to avoid overflow). UI renders the value only, no bar.
+ *
+ * When omitted, defaults to 'bounded' if max is set, else 'unbounded'. Content authors
+ * should mark the time resource explicitly.
+ */
+export type ResourceKind = 'time' | 'bounded' | 'unbounded';
+
 /** A consumable resource (time, stamina, money, etc.). per_turn_amount and max are base values; items can modify them. */
 export interface ResourceType {
   id: string;
   label: LocalizedString;
   per_turn_amount: number;
   max?: number;
+  /** Classification — see ResourceKind. */
+  kind?: ResourceKind;
+  /** Bar color (CSS color string). Falls back to a built-in palette keyed by id. */
+  color?: string;
 }
 
 /** End-of-turn resource conversion rule. See Universe.turn.end_turn_conversions. */
