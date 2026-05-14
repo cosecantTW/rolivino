@@ -997,10 +997,13 @@ a {
 
 /* Companion picker modal */
 .rl-modal-backdrop {
-  /* position: fixed so the modal always covers the full viewport regardless of
-     any positioned ancestor / scroll container in the rendered tree. */
+  /* Cover only the area below the global header so the locale switcher stays
+     reachable. Top offset matches .rl-header's intrinsic height (~43px + border). */
   position: fixed;
-  inset: 0;
+  top: 48px;
+  left: 0;
+  right: 0;
+  bottom: 0;
   background: rgba(0, 0, 0, 0.6);
   z-index: 50;
   display: flex;
@@ -1369,13 +1372,9 @@ a {
   text-overflow: ellipsis;
 }
 
-/* Floating popover above the card (hover desktop / long-press touch) */
+/* Floating popover above the card. Positioned at runtime via getBoundingClientRect
+   because the ribbon's overflow-x:auto would otherwise clip an absolute child. */
 .rl-ribbon__popover {
-  position: absolute;
-  left: 0;
-  bottom: calc(100% + 10px);
-  min-width: 220px;
-  max-width: 280px;
   padding: 12px 14px;
   background: rgba(8, 10, 16, 0.96);
   border: 1px solid var(--rolivino-color-accent);
@@ -1385,17 +1384,8 @@ a {
   line-height: 1.45;
   box-shadow: 0 18px 36px rgba(0, 0, 0, 0.55);
   pointer-events: none;
-  z-index: 30;
+  z-index: 70;
   animation: rl-popover-in 120ms ease-out both;
-}
-
-.rl-ribbon__popover::after {
-  content: "";
-  position: absolute;
-  left: 22px;
-  top: 100%;
-  border: 7px solid transparent;
-  border-top-color: var(--rolivino-color-accent);
 }
 
 @keyframes rl-popover-in {
@@ -1599,14 +1589,18 @@ a {
 }
 
 .rl-status-modal__resource-track {
-  height: 8px;
-  background: rgba(255, 255, 255, 0.1);
+  position: relative;
+  height: 10px;
+  background: rgba(255, 255, 255, 0.12);
   border-radius: 999px;
   overflow: hidden;
 }
 
 .rl-status-modal__resource-fill {
-  height: 100%;
+  position: absolute;
+  top: 0;
+  left: 0;
+  bottom: 0;
   width: var(--fill, 0%);
   background: linear-gradient(90deg, var(--rolivino-color-accent), #fbbf24);
   border-radius: 999px;
@@ -1634,10 +1628,13 @@ a {
   color: var(--rolivino-color-accent);
 }
 
-/* Travel list / Status modal — full-screen sheet */
+/* Travel list / Status modal — covers everything except the global header. */
 .rl-travel {
   position: fixed;
-  inset: 0;
+  top: 48px;
+  left: 0;
+  right: 0;
+  bottom: 0;
   background: rgba(8, 10, 16, 0.96);
   backdrop-filter: blur(18px);
   z-index: 60;
@@ -1690,4 +1687,31 @@ a {
 .rl-travel__item-meta {
   font-size: 0.78rem;
   opacity: 0.7;
+}
+
+.rl-travel__footer {
+  flex-shrink: 0;
+  padding: 12px 16px 16px;
+  border-top: 1px solid rgba(255, 255, 255, 0.1);
+  background: rgba(8, 10, 16, 0.6);
+}
+
+.rl-travel__close {
+  width: 100%;
+  padding: 14px;
+  font-family: var(--rolivino-font-heading);
+  font-size: 0.95rem;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  background: rgba(255, 255, 255, 0.06);
+  color: #f4f4f5;
+  border: 1px solid rgba(255, 255, 255, 0.2);
+  border-radius: 10px;
+  cursor: pointer;
+}
+
+.rl-travel__close:hover:not(:disabled) {
+  border-color: var(--rolivino-color-accent);
+  color: var(--rolivino-color-accent);
+  background: rgba(255, 255, 255, 0.1);
 }

@@ -16,10 +16,12 @@
 
 import { useEffect, useMemo, useState } from 'react';
 import { evaluateCondition } from '../../engine/condition';
+import { effectiveMax } from '../../engine/resource';
 import type { Action } from '../../types/action';
 import type { Choice, Event, Scene } from '../../types/event';
 import type { Intent, ReducerResult, SessionState } from '../../types/intent';
 import type { PlayerProgress } from '../../types/progress';
+import type { EndTurnConversion } from '../../types/universe';
 import type { UniverseBundle } from '../api';
 import { useI18n } from '../i18n';
 import { useViewport } from '../useViewport';
@@ -121,11 +123,30 @@ export function InRunShell({ bundle, session, progress, dispatch, onAbandon }: P
     dispatch({ kind: 'move_to_location', location_id: toLocationId });
   }
 
-  /** Conversions whose `from` resource is currently > 0 — i.e. ones that would
-   *  actually fire on end_turn. Drives whether the confirm modal is shown. */
-  const effectiveConversions = (bundle.universe.turn.end_turn_conversions ?? []).filter(
-    (conv) => (run.resources[conv.from_resource_id] ?? 0) > 0,
-  );
+  /** Conversions whose actual (max-clamped) gain is > 0. Drives whether the
+   *  confirm modal is shown and what it lists. A conversion at "from > 0" but
+   *  "to already at max" yields 0 actual gain and is hidden. */
+  const effectiveConversions = (bundle.universe.turn.end_turn_conversions ?? [])
+    .map((conv) => {
+      const fromAmt = run.resources[conv.from_resource_id] ?? 0;
+      if (fromAmt <= 0) return null;
+      const toCurrent = run.resources[conv.to_resource_id] ?? 0;
+      const toMax = effectiveMax(
+        conv.to_resource_id,
+        run,
+        bundle.universe,
+        bundle.content,
+        progress,
+      );
+      const rawGrant = Math.round(fromAmt * conv.rate);
+      const headroom = Number.isFinite(toMax) ? Math.max(0, toMax - toCurrent) : rawGrant;
+      const actualGain = Math.min(rawGrant, headroom);
+      if (actualGain <= 0) return null;
+      return { conv, fromAmt, actualGain };
+    })
+    .filter(
+      (x): x is { conv: EndTurnConversion; fromAmt: number; actualGain: number } => x !== null,
+    );
 
   function doEndTurn() {
     const fromLocationName = loc(currentLocation?.name, run.current_location_id);
@@ -247,8 +268,7 @@ export function InRunShell({ bundle, session, progress, dispatch, onAbandon }: P
         {pendingEndTurn && (
           <EndTurnConfirm
             bundle={bundle}
-            run={run}
-            effectiveConversions={effectiveConversions}
+            entries={effectiveConversions}
             onConfirm={() => {
               setPendingEndTurn(false);
               doEndTurn();
@@ -325,8 +345,7 @@ export function InRunShell({ bundle, session, progress, dispatch, onAbandon }: P
       {pendingEndTurn && (
         <EndTurnConfirm
           bundle={bundle}
-          run={run}
-          effectiveConversions={effectiveConversions}
+          entries={effectiveConversions}
           onConfirm={() => {
             setPendingEndTurn(false);
             doEndTurn();

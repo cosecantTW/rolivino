@@ -7,6 +7,10 @@
  *     description popover ABOVE the card. Pointer release / leave dismisses
  *     it, and during a long-press the subsequent click is suppressed so a
  *     "show me the description" gesture never accidentally fires the action.
+ *
+ * The popover uses position: fixed anchored to the card's bounding rect so
+ * it escapes the .rl-ribbon overflow-x:auto container (which silently clips
+ * overflow-y when one axis is non-visible).
  */
 
 import { useCallback, useRef, useState } from 'react';
@@ -29,9 +33,14 @@ interface Props {
 
 const LONG_PRESS_MS = 280;
 
+interface PreviewState {
+  action: Action;
+  rect: { left: number; top: number; width: number };
+}
+
 export function ActionRibbon({ bundle, run, progress, location, disabled, onExecute }: Props) {
   const { t, loc } = useI18n();
-  const [previewId, setPreviewId] = useState<string | null>(null);
+  const [preview, setPreview] = useState<PreviewState | null>(null);
   const longPressTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const longPressFired = useRef(false);
 
@@ -39,14 +48,18 @@ export function ActionRibbon({ bundle, run, progress, location, disabled, onExec
     .map((id) => bundle.content.actions.get(id))
     .filter((a): a is Action => a !== undefined);
 
-  const showPreview = useCallback((id: string) => setPreviewId(id), []);
-  const hidePreview = useCallback(() => setPreviewId(null), []);
+  const showPreview = useCallback((action: Action, target: HTMLElement) => {
+    const r = target.getBoundingClientRect();
+    setPreview({ action, rect: { left: r.left, top: r.top, width: r.width } });
+  }, []);
 
-  function handlePointerDown(id: string) {
+  const hidePreview = useCallback(() => setPreview(null), []);
+
+  function startLongPress(action: Action, target: HTMLElement) {
     longPressFired.current = false;
     longPressTimer.current = setTimeout(() => {
       longPressFired.current = true;
-      showPreview(id);
+      showPreview(action, target);
     }, LONG_PRESS_MS);
   }
 
@@ -57,17 +70,13 @@ export function ActionRibbon({ bundle, run, progress, location, disabled, onExec
     }
   }
 
-  function handlePointerUp() {
-    clearTimer();
-    // Keep the preview visible only while the press is held; release dismisses.
-    if (longPressFired.current) hidePreview();
-  }
-
-  function handlePointerCancel() {
-    clearTimer();
-    longPressFired.current = false;
-    hidePreview();
-  }
+  const previewInfo = preview
+    ? (() => {
+        const info = checkActionAvailability(preview.action, bundle, run, progress, loc, t);
+        const costs = formatActionCosts(preview.action, bundle, loc);
+        return { info, costs };
+      })()
+    : null;
 
   return (
     <div className="rl-ribbon-row">
@@ -78,58 +87,74 @@ export function ActionRibbon({ bundle, run, progress, location, disabled, onExec
           const costs = formatActionCosts(a, bundle, loc);
           const isDisabled = !info.available || disabled;
           return (
-            <div key={a.id} className="rl-ribbon__cell">
-              {previewId === a.id && (
-                <div className="rl-ribbon__popover" role="tooltip">
-                  <div className="rl-ribbon__popover-title">{loc(a.label)}</div>
-                  {(a.effect_hint || a.description) && (
-                    <div className="rl-ribbon__popover-desc">
-                      {loc(a.effect_hint ?? a.description)}
-                    </div>
-                  )}
-                  {costs && <div className="rl-ribbon__popover-cost">{costs}</div>}
-                  {!info.available && info.reason && (
-                    <div className="rl-ribbon__popover-reason">{info.reason}</div>
-                  )}
-                </div>
-              )}
-              <button
-                type="button"
-                className="rl-ribbon__card"
-                data-disabled={isDisabled ? 'true' : 'false'}
-                disabled={isDisabled}
-                onMouseEnter={() => showPreview(a.id)}
-                onMouseLeave={() => {
-                  hidePreview();
+            <button
+              key={a.id}
+              type="button"
+              className="rl-ribbon__card"
+              data-disabled={isDisabled ? 'true' : 'false'}
+              disabled={isDisabled}
+              onMouseEnter={(e) => showPreview(a, e.currentTarget)}
+              onMouseLeave={() => {
+                hidePreview();
+                longPressFired.current = false;
+              }}
+              onFocus={(e) => showPreview(a, e.currentTarget)}
+              onBlur={hidePreview}
+              onPointerDown={(e) => {
+                if (e.pointerType === 'touch') startLongPress(a, e.currentTarget);
+              }}
+              onPointerUp={(e) => {
+                if (e.pointerType === 'touch') {
+                  clearTimer();
+                  if (longPressFired.current) hidePreview();
+                }
+              }}
+              onPointerCancel={() => {
+                clearTimer();
+                longPressFired.current = false;
+                hidePreview();
+              }}
+              onClick={() => {
+                if (longPressFired.current) {
                   longPressFired.current = false;
-                }}
-                onFocus={() => showPreview(a.id)}
-                onBlur={hidePreview}
-                onPointerDown={(e) => {
-                  if (e.pointerType === 'touch') handlePointerDown(a.id);
-                }}
-                onPointerUp={(e) => {
-                  if (e.pointerType === 'touch') handlePointerUp();
-                }}
-                onPointerCancel={handlePointerCancel}
-                onPointerLeave={handlePointerCancel}
-                onClick={() => {
-                  if (longPressFired.current) {
-                    // Long-press already showed the preview — suppress accidental fire.
-                    longPressFired.current = false;
-                    return;
-                  }
-                  hidePreview();
-                  onExecute(a);
-                }}
-              >
-                <span className="rl-ribbon__title">{loc(a.label)}</span>
-                {costs && <span className="rl-ribbon__cost">{costs}</span>}
-              </button>
-            </div>
+                  return;
+                }
+                hidePreview();
+                onExecute(a);
+              }}
+            >
+              <span className="rl-ribbon__title">{loc(a.label)}</span>
+              {costs && <span className="rl-ribbon__cost">{costs}</span>}
+            </button>
           );
         })}
       </div>
+
+      {preview && previewInfo && (
+        <div
+          className="rl-ribbon__popover"
+          role="tooltip"
+          style={{
+            position: 'fixed',
+            left: preview.rect.left,
+            top: preview.rect.top - 12,
+            transform: 'translateY(-100%)',
+            minWidth: Math.max(220, preview.rect.width),
+            maxWidth: 320,
+          }}
+        >
+          <div className="rl-ribbon__popover-title">{loc(preview.action.label)}</div>
+          {(preview.action.effect_hint || preview.action.description) && (
+            <div className="rl-ribbon__popover-desc">
+              {loc(preview.action.effect_hint ?? preview.action.description)}
+            </div>
+          )}
+          {previewInfo.costs && <div className="rl-ribbon__popover-cost">{previewInfo.costs}</div>}
+          {!previewInfo.info.available && previewInfo.info.reason && (
+            <div className="rl-ribbon__popover-reason">{previewInfo.info.reason}</div>
+          )}
+        </div>
+      )}
     </div>
   );
 }

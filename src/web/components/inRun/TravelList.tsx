@@ -2,8 +2,12 @@
  * TravelList — mobile fallback for connection hotspots. Renders reachable
  * locations as a vertical list so even when the background crops out exit
  * hotspots, the player still has a clear way to move.
+ *
+ * Close button lives at the bottom (thumb-reach friendly on touch); Escape
+ * also closes.
  */
 
+import { useEffect } from 'react';
 import { evaluateCondition } from '../../../engine/condition';
 import type { Location } from '../../../types/location';
 import type { PlayerProgress } from '../../../types/progress';
@@ -37,6 +41,14 @@ export function TravelList({ bundle, run, progress, currentLocation, onMove, onC
         x !== null,
     );
 
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') onClose();
+    };
+    document.addEventListener('keydown', onKey);
+    return () => document.removeEventListener('keydown', onKey);
+  }, [onClose]);
+
   return (
     <div
       className="rl-travel"
@@ -46,14 +58,6 @@ export function TravelList({ bundle, run, progress, currentLocation, onMove, onC
     >
       <div className="rl-travel__header">
         <span className="rl-travel__title">{t('in_run.travel.title')}</span>
-        <button
-          type="button"
-          className="rl-mobile-topbar__btn"
-          onClick={onClose}
-          aria-label={t('menu.back')}
-        >
-          ✕
-        </button>
       </div>
       <div className="rl-travel__list">
         {reachable.length === 0 && (
@@ -76,6 +80,11 @@ export function TravelList({ bundle, run, progress, currentLocation, onMove, onC
             </span>
           </button>
         ))}
+      </div>
+      <div className="rl-travel__footer">
+        <button type="button" className="rl-travel__close" onClick={onClose}>
+          {t('menu.back')}
+        </button>
       </div>
     </div>
   );

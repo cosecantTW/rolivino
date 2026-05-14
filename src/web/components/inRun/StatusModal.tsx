@@ -50,18 +50,8 @@ export function StatusModal({ bundle, run, progress, onClose }: Props) {
     >
       <div className="rl-travel__header">
         <span className="rl-travel__title">{t('in_run.status.header')}</span>
-        <button
-          type="button"
-          className="rl-status-modal__close"
-          onClick={(e) => {
-            e.stopPropagation();
-            onClose();
-          }}
-        >
-          {t('menu.back')}
-        </button>
       </div>
-      {/* biome-ignore lint/a11y/noStaticElementInteractions: stopPropagation keeps body taps from closing the modal; ✕ button + Escape close it. */}
+      {/* biome-ignore lint/a11y/noStaticElementInteractions: stopPropagation keeps body taps from closing the modal; bottom Close button + Escape close it. */}
       <div
         className="rl-status-modal__body"
         onClick={(e) => e.stopPropagation()}
@@ -122,6 +112,18 @@ export function StatusModal({ bundle, run, progress, onClose }: Props) {
             </div>
           </>
         )}
+      </div>
+      <div className="rl-travel__footer">
+        <button
+          type="button"
+          className="rl-travel__close"
+          onClick={(e) => {
+            e.stopPropagation();
+            onClose();
+          }}
+        >
+          {t('menu.back')}
+        </button>
       </div>
     </div>
   );

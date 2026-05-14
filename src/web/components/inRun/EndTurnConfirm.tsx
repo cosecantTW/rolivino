@@ -3,23 +3,30 @@
  * leftover resources via Universe.turn.end_turn_conversions. The reducer
  * applies the conversion deterministically; this modal exists purely so the
  * player understands the trade and doesn't dismiss it accidentally.
+ *
+ * Entries are pre-computed by InRunShell so they already reflect the
+ * max-clamped actual gain (no "+25 stamina" lines when stamina is already at
+ * its cap).
  */
 
-import type { RunState } from '../../../types/runstate';
 import type { EndTurnConversion } from '../../../types/universe';
 import type { UniverseBundle } from '../../api';
 import { useI18n } from '../../i18n';
 
+export interface ConversionEntry {
+  conv: EndTurnConversion;
+  fromAmt: number;
+  actualGain: number;
+}
+
 interface Props {
   bundle: UniverseBundle;
-  run: RunState;
-  /** Pre-computed conversions that will actually fire (from-resource > 0). */
-  effectiveConversions: EndTurnConversion[];
+  entries: ConversionEntry[];
   onConfirm: () => void;
   onCancel: () => void;
 }
 
-export function EndTurnConfirm({ bundle, run, effectiveConversions, onConfirm, onCancel }: Props) {
+export function EndTurnConfirm({ bundle, entries, onConfirm, onCancel }: Props) {
   const { t, loc } = useI18n();
 
   function resourceLabel(id: string): string {
@@ -47,17 +54,13 @@ export function EndTurnConfirm({ bundle, run, effectiveConversions, onConfirm, o
         <div className="rl-modal__title">{t('in_run.end_turn_confirm.title')}</div>
         <p className="rl-ribbon__detail-desc">{t('in_run.end_turn_confirm.body')}</p>
         <ul className="rl-end-turn-confirm__list">
-          {effectiveConversions.map((conv) => {
-            const fromAmt = run.resources[conv.from_resource_id] ?? 0;
-            const grant = Math.round(fromAmt * conv.rate);
-            return (
-              <li key={`${conv.from_resource_id}->${conv.to_resource_id}`}>
-                <b>{fromAmt}</b> {resourceLabel(conv.from_resource_id)}
-                {' → '}
-                <b>+{grant}</b> {resourceLabel(conv.to_resource_id)}
-              </li>
-            );
-          })}
+          {entries.map(({ conv, fromAmt, actualGain }) => (
+            <li key={`${conv.from_resource_id}->${conv.to_resource_id}`}>
+              <b>{fromAmt}</b> {resourceLabel(conv.from_resource_id)}
+              {' → '}
+              <b>+{actualGain}</b> {resourceLabel(conv.to_resource_id)}
+            </li>
+          ))}
         </ul>
         <div className="rl-modal__footer">
           <button type="button" onClick={onCancel}>
