@@ -1,12 +1,13 @@
 /**
- * EndTurnConfirm — confirmation prompt shown when end_turn would convert
- * leftover resources via Universe.turn.end_turn_conversions. The reducer
- * applies the conversion deterministically; this modal exists purely so the
- * player understands the trade and doesn't dismiss it accidentally.
+ * EndTurnConfirm — confirmation prompt shown when end_turn would convert or
+ * drain leftover resources via Universe.turn.end_turn_conversions.
  *
- * Entries are pre-computed by InRunShell so they already reflect the
- * max-clamped actual gain (no "+25 stamina" lines when stamina is already at
- * its cap).
+ * `entries` is the productive list (actualGain > 0). `wastedEntries` is every
+ * conversion whose from-resource would be drained, even if the to-resource is
+ * already capped. We always show the modal whenever wastedEntries is non-empty
+ * so the player understands they're spending leftover X. The list filters to
+ * gainful rows; when nothing meaningful is gained, a single fallback line
+ * explains what's being lost.
  */
 
 import type { EndTurnConversion } from '../../../types/universe';
@@ -21,17 +22,22 @@ export interface ConversionEntry {
 
 interface Props {
   bundle: UniverseBundle;
+  /** Conversions that will actually grant something. */
   entries: ConversionEntry[];
+  /** Every conversion whose from-resource will be drained, regardless of clamp. */
+  wastedEntries: ConversionEntry[];
   onConfirm: () => void;
   onCancel: () => void;
 }
 
-export function EndTurnConfirm({ bundle, entries, onConfirm, onCancel }: Props) {
+export function EndTurnConfirm({ bundle, entries, wastedEntries, onConfirm, onCancel }: Props) {
   const { t, loc } = useI18n();
 
   function resourceLabel(id: string): string {
     return loc(bundle.universe.resource_types.find((r) => r.id === id)?.label, id);
   }
+
+  const lostOnlyEntries = wastedEntries.filter((e) => e.actualGain === 0);
 
   return (
     // biome-ignore lint/a11y/noStaticElementInteractions: backdrop is a decorative close affordance; cancel button + Escape provide accessible alternatives.
@@ -53,15 +59,32 @@ export function EndTurnConfirm({ bundle, entries, onConfirm, onCancel }: Props) 
       >
         <div className="rl-modal__title">{t('in_run.end_turn_confirm.title')}</div>
         <p className="rl-ribbon__detail-desc">{t('in_run.end_turn_confirm.body')}</p>
-        <ul className="rl-end-turn-confirm__list">
-          {entries.map(({ conv, fromAmt, actualGain }) => (
-            <li key={`${conv.from_resource_id}->${conv.to_resource_id}`}>
-              <b>{fromAmt}</b> {resourceLabel(conv.from_resource_id)}
-              {' → '}
-              <b>+{actualGain}</b> {resourceLabel(conv.to_resource_id)}
-            </li>
-          ))}
-        </ul>
+
+        {entries.length > 0 && (
+          <ul className="rl-end-turn-confirm__list">
+            {entries.map(({ conv, fromAmt, actualGain }) => (
+              <li key={`${conv.from_resource_id}->${conv.to_resource_id}`}>
+                <b>{fromAmt}</b> {resourceLabel(conv.from_resource_id)}
+                {' → '}
+                <b>+{actualGain}</b> {resourceLabel(conv.to_resource_id)}
+              </li>
+            ))}
+          </ul>
+        )}
+
+        {lostOnlyEntries.length > 0 && (
+          <ul className="rl-end-turn-confirm__list rl-end-turn-confirm__list--lost">
+            {lostOnlyEntries.map(({ conv, fromAmt }) => (
+              <li key={`lost:${conv.from_resource_id}`}>
+                {t('in_run.end_turn_confirm.lost', {
+                  amount: fromAmt,
+                  resource: resourceLabel(conv.from_resource_id),
+                })}
+              </li>
+            ))}
+          </ul>
+        )}
+
         <div className="rl-modal__footer">
           <button type="button" onClick={onCancel}>
             {t('common.cancel')}

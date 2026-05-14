@@ -88,10 +88,7 @@ export function StatusModal({ bundle, run, progress, onClose }: Props) {
                 </div>
                 {hasMax && (
                   <div className="rl-status-modal__resource-track">
-                    <div
-                      className="rl-status-modal__resource-fill"
-                      style={{ ['--fill' as keyof object]: `${pct}%` } as React.CSSProperties}
-                    />
+                    <div className="rl-status-modal__resource-fill" style={{ width: `${pct}%` }} />
                   </div>
                 )}
               </div>

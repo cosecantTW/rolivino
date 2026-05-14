@@ -61,6 +61,7 @@
   "in_run.end_turn_confirm.title": "確定要結束此回合嗎？",
   "in_run.end_turn_confirm.body": "你尚有資源未使用，結束回合會自動轉換為下列獎勵。",
   "in_run.end_turn_confirm.confirm": "結束回合",
+  "in_run.end_turn_confirm.lost": "剩餘 {amount} {resource} 將被棄置（已達上限）",
   "in_run.companion.title": "選擇同伴",
   "in_run.companion.body": "「{action}」可以邀人同行",
   "in_run.companion.alone": "獨自進行",

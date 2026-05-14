@@ -123,10 +123,11 @@ export function InRunShell({ bundle, session, progress, dispatch, onAbandon }: P
     dispatch({ kind: 'move_to_location', location_id: toLocationId });
   }
 
-  /** Conversions whose actual (max-clamped) gain is > 0. Drives whether the
-   *  confirm modal is shown and what it lists. A conversion at "from > 0" but
-   *  "to already at max" yields 0 actual gain and is hidden. */
-  const effectiveConversions = (bundle.universe.turn.end_turn_conversions ?? [])
+  /** Pre-compute every conversion that would touch state on end_turn. The
+   *  modal trigger uses the full list (so the player is warned when leftover
+   *  resources will be dropped on the floor); the modal display filters to
+   *  positive-gain rows so we never show 「+0 stamina」 misleadingly. */
+  const conversionEntries = (bundle.universe.turn.end_turn_conversions ?? [])
     .map((conv) => {
       const fromAmt = run.resources[conv.from_resource_id] ?? 0;
       if (fromAmt <= 0) return null;
@@ -141,12 +142,12 @@ export function InRunShell({ bundle, session, progress, dispatch, onAbandon }: P
       const rawGrant = Math.round(fromAmt * conv.rate);
       const headroom = Number.isFinite(toMax) ? Math.max(0, toMax - toCurrent) : rawGrant;
       const actualGain = Math.min(rawGrant, headroom);
-      if (actualGain <= 0) return null;
       return { conv, fromAmt, actualGain };
     })
     .filter(
       (x): x is { conv: EndTurnConversion; fromAmt: number; actualGain: number } => x !== null,
     );
+  const gainfulEntries = conversionEntries.filter((e) => e.actualGain > 0);
 
   function doEndTurn() {
     const fromLocationName = loc(currentLocation?.name, run.current_location_id);
@@ -176,7 +177,10 @@ export function InRunShell({ bundle, session, progress, dispatch, onAbandon }: P
 
   function handleEndTurn() {
     if (dialog || pendingAction) return;
-    if (effectiveConversions.length > 0) {
+    // Warn whenever any from-resource will be drained, even if the to-resource
+    // is already capped and nothing tangible is gained — the player still
+    // loses time/etc and should know.
+    if (conversionEntries.length > 0) {
       setPendingEndTurn(true);
       return;
     }
@@ -268,7 +272,8 @@ export function InRunShell({ bundle, session, progress, dispatch, onAbandon }: P
         {pendingEndTurn && (
           <EndTurnConfirm
             bundle={bundle}
-            entries={effectiveConversions}
+            entries={gainfulEntries}
+            wastedEntries={conversionEntries}
             onConfirm={() => {
               setPendingEndTurn(false);
               doEndTurn();
@@ -345,7 +350,8 @@ export function InRunShell({ bundle, session, progress, dispatch, onAbandon }: P
       {pendingEndTurn && (
         <EndTurnConfirm
           bundle={bundle}
-          entries={effectiveConversions}
+          entries={gainfulEntries}
+          wastedEntries={conversionEntries}
           onConfirm={() => {
             setPendingEndTurn(false);
             doEndTurn();

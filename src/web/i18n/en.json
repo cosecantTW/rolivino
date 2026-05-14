@@ -61,6 +61,7 @@
   "in_run.end_turn_confirm.title": "End the turn now?",
   "in_run.end_turn_confirm.body": "You still have resources left. Ending the turn will convert them as follows.",
   "in_run.end_turn_confirm.confirm": "End turn",
+  "in_run.end_turn_confirm.lost": "{amount} {resource} will be lost (at max).",
   "in_run.companion.title": "Pick a companion",
   "in_run.companion.body": "You can bring someone along for \"{action}\"",
   "in_run.companion.alone": "Go alone",

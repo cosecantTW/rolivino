@@ -1481,6 +1481,13 @@ a {
   font-size: 0.92rem;
 }
 
+.rl-end-turn-confirm__list--lost li {
+  background: rgba(239, 68, 68, 0.08);
+  border-color: rgba(239, 68, 68, 0.25);
+  color: rgba(255, 255, 255, 0.75);
+  font-style: italic;
+}
+
 /* Status modal */
 .rl-status-modal__close {
   background: var(--rolivino-color-accent);
@@ -1601,7 +1608,7 @@ a {
   top: 0;
   left: 0;
   bottom: 0;
-  width: var(--fill, 0%);
+  width: 0;
   background: linear-gradient(90deg, var(--rolivino-color-accent), #fbbf24);
   border-radius: 999px;
   transition: width 220ms ease;
@@ -1691,27 +1698,35 @@ a {
 
 .rl-travel__footer {
   flex-shrink: 0;
-  padding: 12px 16px 16px;
+  /* Respect iOS / Android safe-area inset so the button isn't glued to the
+     bottom edge. Generous horizontal padding centers the button visually. */
+  padding: 16px 20px calc(20px + env(safe-area-inset-bottom, 0px));
   border-top: 1px solid rgba(255, 255, 255, 0.1);
   background: rgba(8, 10, 16, 0.6);
+  display: flex;
+  justify-content: center;
 }
 
 .rl-travel__close {
+  display: block;
   width: 100%;
-  padding: 14px;
+  max-width: 480px;
+  padding: 14px 18px;
   font-family: var(--rolivino-font-heading);
   font-size: 0.95rem;
   letter-spacing: 0.1em;
   text-transform: uppercase;
-  background: rgba(255, 255, 255, 0.06);
+  background: rgba(255, 255, 255, 0.08);
   color: #f4f4f5;
-  border: 1px solid rgba(255, 255, 255, 0.2);
-  border-radius: 10px;
+  border: 1px solid rgba(255, 255, 255, 0.25);
+  border-radius: 12px;
   cursor: pointer;
+  text-align: center;
 }
 
-.rl-travel__close:hover:not(:disabled) {
+.rl-travel__close:hover:not(:disabled),
+.rl-travel__close:focus-visible:not(:disabled) {
   border-color: var(--rolivino-color-accent);
   color: var(--rolivino-color-accent);
-  background: rgba(255, 255, 255, 0.1);
+  background: rgba(255, 255, 255, 0.14);
 }

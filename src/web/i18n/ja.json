@@ -61,6 +61,7 @@
   "in_run.end_turn_confirm.title": "ターンを終了しますか？",
   "in_run.end_turn_confirm.body": "未使用のリソースが残っています。ターンを終えると下のとおり変換されます。",
   "in_run.end_turn_confirm.confirm": "終了する",
+  "in_run.end_turn_confirm.lost": "余った {amount} {resource} は失われます（上限到達）。",
   "in_run.companion.title": "同行者を選ぶ",
   "in_run.companion.body": "「{action}」には誰かを連れていけます",
   "in_run.companion.alone": "ひとりで行く",
