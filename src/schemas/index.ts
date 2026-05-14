@@ -174,6 +174,15 @@ export const Universe = z.object({
     phase_markers: z.array(
       z.object({ id: z.string(), name: LocalizedString, from: z.number(), to: z.number() }),
     ),
+    end_turn_conversions: z
+      .array(
+        z.object({
+          from_resource_id: z.string(),
+          to_resource_id: z.string(),
+          rate: z.number(),
+        }),
+      )
+      .optional(),
   }),
   personality_dimensions: z.array(
     z.object({

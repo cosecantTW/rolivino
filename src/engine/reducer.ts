@@ -960,6 +960,29 @@ function handleSelectChoice(
   return ok({ kind: 'in_run', run: s, intent_log: newLog }, p);
 }
 
+function applyEndTurnConversions(state: RunState, ctx: ReducerContext): RunState {
+  const conversions = ctx.universe.turn.end_turn_conversions;
+  if (!conversions || conversions.length === 0) return state;
+  let s = state;
+  for (const conv of conversions) {
+    const fromAmount = s.resources[conv.from_resource_id] ?? 0;
+    if (fromAmount <= 0) continue;
+    const grant = Math.round(fromAmount * conv.rate);
+    const nextResources = { ...s.resources, [conv.from_resource_id]: 0 };
+    const tentative = (nextResources[conv.to_resource_id] ?? 0) + grant;
+    nextResources[conv.to_resource_id] = clampResource(
+      conv.to_resource_id,
+      tentative,
+      { ...s, resources: nextResources },
+      ctx.universe,
+      ctx.content,
+      ctx.progress,
+    );
+    s = { ...s, resources: nextResources };
+  }
+  return s;
+}
+
 function handleEndTurn(
   run: RunState,
   _oldLog: Intent[],
@@ -973,27 +996,28 @@ function handleEndTurn(
     });
   }
 
-  // Evaluate end_condition
-  const condCtx = buildConditionContext(run, ctx.progress, ctx);
+  // Apply end-of-turn resource conversions (e.g. unspent daylight → bonus stamina).
+  const converted = applyEndTurnConversions(run, ctx);
+
+  // Evaluate end_condition against the post-conversion state.
+  const condCtx = buildConditionContext(converted, ctx.progress, ctx);
   const endByCondition =
     ctx.universe.turn.end_condition && evaluateCondition(ctx.universe.turn.end_condition, condCtx);
-  const endByTurn = run.current_turn >= ctx.universe.turn.total_turns;
+  const endByTurn = converted.current_turn >= ctx.universe.turn.total_turns;
 
   if (endByCondition || endByTurn) {
-    const result = resolveRunEnd(run, ctx.progress, newLog, ctx);
+    const result = resolveRunEnd(converted, ctx.progress, newLog, ctx);
     return ok(result.session, result.progress);
   }
 
-  // Clear deferred notifications (UI shown them); advance turn
   let s: RunState = {
-    ...run,
-    current_turn: run.current_turn + 1,
+    ...converted,
+    current_turn: converted.current_turn + 1,
     current_location_id: ctx.universe.starting_location_id,
     deferred_notifications: [],
   };
   let p = ctx.progress;
 
-  // Turn-start sequence
   const ts = turnStartSequence(s, p, ctx);
   s = ts.state;
   p = ts.progress;

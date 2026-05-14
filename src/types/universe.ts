@@ -37,6 +37,16 @@ export interface ResourceType {
   max?: number;
 }
 
+/** End-of-turn resource conversion rule. See Universe.turn.end_turn_conversions. */
+export interface EndTurnConversion {
+  /** Resource that gets fully drained at end-of-turn. */
+  from_resource_id: string;
+  /** Resource that receives the converted amount, clamped to its effective max. */
+  to_resource_id: string;
+  /** Multiplier: 1 unit of `from` becomes `rate` units of `to` (rounded). */
+  rate: number;
+}
+
 /** A named turn range (e.g. orientation week, finals week). */
 export interface PhaseMarker {
   id: string;
@@ -125,6 +135,15 @@ export interface Universe {
     default_phase: { id: string; name: LocalizedString };
     /** Sparse markers; need not cover every turn. */
     phase_markers: PhaseMarker[];
+    /**
+     * Resource conversions applied at end_turn before the turn advances.
+     * For each rule, all remaining `from` resource is converted to `to` resource
+     * at `rate` (1 unit of `from` becomes `rate` units of `to`, rounded), and
+     * `from` is zeroed. Conversions run in declared order before the standard
+     * refill in turn-start sequence. Engine applies regardless of player intent;
+     * UI may surface a confirmation when a conversion would actually fire.
+     */
+    end_turn_conversions?: EndTurnConversion[];
   };
 
   personality_dimensions: PersonalityDimension[];

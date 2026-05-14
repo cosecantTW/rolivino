@@ -26,6 +26,7 @@ import { useViewport } from '../useViewport';
 import { ActionPanel } from './inRun/ActionPanel';
 import { CompanionPicker } from './inRun/CompanionPicker';
 import { DialogBox } from './inRun/DialogBox';
+import { EndTurnConfirm } from './inRun/EndTurnConfirm';
 import { LocationView } from './inRun/LocationView';
 import { MobileInRunLayout, MobileSceneHotspots } from './inRun/MobileInRunLayout';
 import { PortraitLayer } from './inRun/PortraitLayer';
@@ -57,6 +58,7 @@ export function InRunShell({ bundle, session, progress, dispatch, onAbandon }: P
     null,
   );
   const [dialog, setDialog] = useState<ActiveDialog | null>(null);
+  const [pendingEndTurn, setPendingEndTurn] = useState(false);
 
   // Sync dialog with engine-paused event whenever ongoing_event changes.
   const ongoingEventId = run.ongoing_event?.event_id;
@@ -119,8 +121,13 @@ export function InRunShell({ bundle, session, progress, dispatch, onAbandon }: P
     dispatch({ kind: 'move_to_location', location_id: toLocationId });
   }
 
-  function handleEndTurn() {
-    if (dialog || pendingAction) return;
+  /** Conversions whose `from` resource is currently > 0 — i.e. ones that would
+   *  actually fire on end_turn. Drives whether the confirm modal is shown. */
+  const effectiveConversions = (bundle.universe.turn.end_turn_conversions ?? []).filter(
+    (conv) => (run.resources[conv.from_resource_id] ?? 0) > 0,
+  );
+
+  function doEndTurn() {
     const fromLocationName = loc(currentLocation?.name, run.current_location_id);
     const oldTurn = run.current_turn;
     const result = dispatch({ kind: 'end_turn' });
@@ -144,6 +151,15 @@ export function InRunShell({ bundle, session, progress, dispatch, onAbandon }: P
         ],
       });
     }
+  }
+
+  function handleEndTurn() {
+    if (dialog || pendingAction) return;
+    if (effectiveConversions.length > 0) {
+      setPendingEndTurn(true);
+      return;
+    }
+    doEndTurn();
   }
 
   const currentScene = dialog ? dialog.scenes[dialog.index] : undefined;
@@ -228,6 +244,18 @@ export function InRunShell({ bundle, session, progress, dispatch, onAbandon }: P
             onCancel={() => setPendingAction(null)}
           />
         )}
+        {pendingEndTurn && (
+          <EndTurnConfirm
+            bundle={bundle}
+            run={run}
+            effectiveConversions={effectiveConversions}
+            onConfirm={() => {
+              setPendingEndTurn(false);
+              doEndTurn();
+            }}
+            onCancel={() => setPendingEndTurn(false)}
+          />
+        )}
       </>
     );
   }
@@ -292,6 +320,18 @@ export function InRunShell({ bundle, session, progress, dispatch, onAbandon }: P
           action={pendingAction.action}
           onConfirm={(ids) => executeAction(pendingAction.action, pendingAction.locationId, ids)}
           onCancel={() => setPendingAction(null)}
+        />
+      )}
+      {pendingEndTurn && (
+        <EndTurnConfirm
+          bundle={bundle}
+          run={run}
+          effectiveConversions={effectiveConversions}
+          onConfirm={() => {
+            setPendingEndTurn(false);
+            doEndTurn();
+          }}
+          onCancel={() => setPendingEndTurn(false)}
         />
       )}
     </div>

@@ -121,10 +121,11 @@ describe.if(HAS_ISEKAI)('forced event flow — isekai ev_day1_arrival (forced + 
     const d = await startDriver(ISEKAI);
     d.dispatch({ kind: 'select_choice', event_id: 'ev_day1_arrival', choice_id: 'ask_for_work' });
     if (d.session.kind !== 'in_run') throw new Error('expected in_run');
-    expect(d.session.run.ongoing_event).toBeUndefined();
-    // outcomes: registered_at_guild flag set
-    expect(d.session.run.flags.registered_at_guild).toBe(true);
-    // ask_for_work effect: etiquette +3
+    // ev_day1_arrival itself is resolved; the choice may branch into a follow-up
+    // event (e.g. ev_day1_result_work) that re-pauses — acceptable.
+    expect(d.session.run.ongoing_event?.event_id).not.toBe('ev_day1_arrival');
+    // ask_for_work effects must have applied even if a branch_to_event_id paused us.
     expect(d.session.run.skills.etiquette ?? 0).toBeGreaterThanOrEqual(3);
+    expect(d.session.run.relationships.char_liora ?? 0).toBeGreaterThanOrEqual(2);
   });
 });

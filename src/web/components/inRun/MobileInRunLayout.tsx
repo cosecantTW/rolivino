@@ -2,29 +2,28 @@
  * MobileInRunLayout — portrait-first in-run UI.
  *
  * Stacked layout:
- *   [ TopBar    ]   day · phase · location  ☰ ⊕(travel)
+ *   [ TopBar    ]   day · phase · location  📍  ☰
  *   [ Scene     ]   background + hotspots + portrait + dialog overlay
- *   [ Sheet     ]   collapsed: location name + chevron + end-turn
- *                   expanded: action list + resource bars + end-turn
+ *   [ BottomBar ]   👤 status • action ribbon (horizontal scroll) • ▶ end-turn
  *
- * Modals (CompanionPicker, TravelList) overlay this entire stack.
+ * Modals overlay everything (StatusModal, TravelList, action-detail, companion
+ * picker, end-turn confirm).
  *
- * Hotspots are still rendered on the background for discoverability hints but the
- * TravelList sheet is the primary nav so cropped backgrounds don't strand the
- * player. ResourcePanel + ActionPanel content is inlined here instead of reused
- * verbatim so we can lay it out vertically inside the sheet.
+ * Portrait sits anchored higher than desktop so the face isn't covered by the
+ * dialog box. End-turn here is a compact glyph button; the confirmation flow
+ * (when end_turn_conversions apply) is owned by the parent InRunShell.
  */
 
 import { useState } from 'react';
 import { getCurrentPhaseId } from '../../../engine/phase';
-import { effectiveMax } from '../../../engine/resource';
 import type { Action } from '../../../types/action';
 import type { Intent, ReducerResult, SessionState } from '../../../types/intent';
 import type { PlayerProgress } from '../../../types/progress';
 import type { UniverseBundle } from '../../api';
 import { useI18n } from '../../i18n';
-import { checkActionAvailability, formatActionCosts } from './actionAvailability';
+import { ActionRibbon } from './ActionRibbon';
 import { LocationView } from './LocationView';
+import { StatusModal } from './StatusModal';
 import { TravelList } from './TravelList';
 
 interface Props {
@@ -54,8 +53,8 @@ export function MobileInRunLayout({
   const { t, loc } = useI18n();
   const run = session.run;
   const currentLocation = bundle.content.locations.get(run.current_location_id);
-  const [sheetExpanded, setSheetExpanded] = useState(false);
   const [travelOpen, setTravelOpen] = useState(false);
+  const [statusOpen, setStatusOpen] = useState(false);
   const [menuOpen, setMenuOpen] = useState(false);
 
   const phaseId = getCurrentPhaseId(run.current_turn, bundle.universe);
@@ -63,15 +62,17 @@ export function MobileInRunLayout({
     bundle.universe.turn.phase_markers.find((m) => m.id === phaseId)?.name ??
     bundle.universe.turn.default_phase.name;
   const unit = loc(bundle.universe.turn.unit_label, '');
-
-  const actions = currentLocation
-    ? currentLocation.available_action_ids
-        .map((id) => bundle.content.actions.get(id))
-        .filter((a): a is Action => a !== undefined)
-    : [];
-
   const reachableCount = (currentLocation?.connections ?? []).length;
-  const canEndTurn = !dialogActive;
+
+  const portraitChar = bundle.content.characters.get(run.active_protagonist_id);
+  const portraitPath = portraitChar?.portraits.neutral;
+  const portraitUrl = portraitPath
+    ? `/content/${encodeURIComponent(bundle.manifest.id)}/${portraitPath
+        .split('/')
+        .map(encodeURIComponent)
+        .join('/')}`
+    : undefined;
+  const portraitInitial = (loc(portraitChar?.display_name).trim()[0] ?? '?').toUpperCase();
 
   return (
     <div className="rl-mobile-stage">
@@ -161,124 +162,64 @@ export function MobileInRunLayout({
         {children /* background + hotspots + portrait + dialog */}
       </div>
 
-      {/* Bottom sheet */}
-      <div className="rl-sheet" data-expanded={sheetExpanded ? 'true' : 'false'}>
+      {/* Bottom bar */}
+      <div className="rl-bottom-bar">
         <button
           type="button"
-          className="rl-sheet__handle"
-          aria-expanded={sheetExpanded}
-          aria-controls="rl-sheet-body"
-          onClick={() => setSheetExpanded((v) => !v)}
+          className="rl-bottom-bar__status"
+          aria-label={t('in_run.status.header')}
+          onClick={() => setStatusOpen(true)}
         >
-          <span className="rl-sheet__handle-grip" aria-hidden="true" />
-          <span className="rl-sheet__handle-title">{loc(currentLocation?.name, '')}</span>
+          {portraitUrl ? <img src={portraitUrl} alt="" /> : <span>{portraitInitial}</span>}
+        </button>
+
+        <div className="rl-bottom-bar__ribbon">
+          {currentLocation && (
+            <ActionRibbon
+              bundle={bundle}
+              run={run}
+              progress={progress}
+              location={currentLocation}
+              disabled={dialogActive}
+              onExecute={onAction}
+            />
+          )}
+        </div>
+
+        <button
+          type="button"
+          className="rl-bottom-bar__end-turn"
+          aria-label={t('in_run.end_turn')}
+          disabled={dialogActive}
+          onClick={onEndTurn}
+        >
           <svg
-            className="rl-sheet__handle-chevron"
-            width="14"
-            height="14"
-            viewBox="0 0 14 14"
+            width="22"
+            height="22"
+            viewBox="0 0 22 22"
             aria-hidden="true"
             fill="none"
             stroke="currentColor"
-            strokeWidth="2"
+            strokeWidth="2.2"
             strokeLinecap="round"
             strokeLinejoin="round"
           >
-            <polyline points="3,9 7,5 11,9" />
+            <polygon points="6,4 17,11 6,18" />
           </svg>
         </button>
-
-        {sheetExpanded && (
-          <div className="rl-sheet__body" id="rl-sheet-body">
-            <div className="rl-sheet__section-title">{t('in_run.action.header')}</div>
-            <div className="rl-sheet__action-list">
-              {actions.length === 0 && (
-                <div className="rl-action-panel__action-reason">{t('in_run.action.empty')}</div>
-              )}
-              {actions.map((a) => {
-                const info = checkActionAvailability(a, bundle, run, progress, loc, t);
-                const costs = formatActionCosts(a, bundle, loc);
-                return (
-                  <button
-                    key={a.id}
-                    type="button"
-                    className="rl-action-panel__action"
-                    disabled={!info.available || dialogActive}
-                    onClick={() => {
-                      setSheetExpanded(false);
-                      onAction(a);
-                    }}
-                  >
-                    <span className="rl-action-panel__action-title">{loc(a.label)}</span>
-                    {(a.effect_hint || a.description) && (
-                      <span className="rl-action-panel__action-meta">
-                        {loc(a.effect_hint ?? a.description)}
-                      </span>
-                    )}
-                    {costs && (
-                      <span className="rl-action-panel__action-meta">
-                        <b>{costs}</b>
-                      </span>
-                    )}
-                    {!info.available && info.reason && (
-                      <span className="rl-action-panel__action-reason">{info.reason}</span>
-                    )}
-                  </button>
-                );
-              })}
-            </div>
-
-            <div className="rl-sheet__section-title">{t('in_run.status.header')}</div>
-            <div className="rl-sheet__resources">
-              {bundle.universe.resource_types.map((r) => {
-                const current = run.resources[r.id] ?? 0;
-                const hasMax = r.max !== undefined;
-                const cap = hasMax
-                  ? effectiveMax(r.id, run, bundle.universe, bundle.content, progress)
-                  : 0;
-                const pct =
-                  hasMax && cap > 0 ? Math.max(0, Math.min(100, (current / cap) * 100)) : 0;
-                return (
-                  <div key={r.id} className="rl-resource-bar">
-                    <span className="rl-resource-bar__label">{loc(r.label)}</span>
-                    {hasMax ? (
-                      <span className="rl-resource-bar__track">
-                        <span
-                          className="rl-resource-bar__fill"
-                          style={
-                            {
-                              ['--fill' as keyof object]: `${pct}%`,
-                            } as React.CSSProperties
-                          }
-                        />
-                      </span>
-                    ) : (
-                      <span aria-hidden="true" />
-                    )}
-                    <span className="rl-resource-bar__value">
-                      {current}
-                      {hasMax ? ` / ${cap}` : ''}
-                    </span>
-                  </div>
-                );
-              })}
-            </div>
-          </div>
-        )}
-
-        <div className="rl-sheet__footer">
-          <button
-            type="button"
-            className="rl-sheet__end-turn"
-            disabled={!canEndTurn}
-            onClick={onEndTurn}
-          >
-            {t('in_run.end_turn')}
-          </button>
-        </div>
       </div>
 
-      {/* Travel sheet overlay */}
+      {/* Status modal */}
+      {statusOpen && (
+        <StatusModal
+          bundle={bundle}
+          run={run}
+          progress={progress}
+          onClose={() => setStatusOpen(false)}
+        />
+      )}
+
+      {/* Travel sheet */}
       {travelOpen && currentLocation && (
         <TravelList
           bundle={bundle}
@@ -296,9 +237,7 @@ export function MobileInRunLayout({
   );
 }
 
-/** Renders the connection hotspots inside the mobile scene area. Pulled out so
- *  InRunShell can compose the desktop branch unchanged while mobile delegates
- *  positioning to MobileInRunLayout's children slot. */
+/** Renders connection hotspots inside the mobile scene area. */
 export function MobileSceneHotspots({
   bundle,
   session,
