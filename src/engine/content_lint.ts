@@ -199,6 +199,8 @@ function walkCondition(state: LintState, cond: Condition, ctx: WalkContext): voi
     case 'flag_not_set':
     case 'at_location_with_tag':
     case 'runs_completed_in_range':
+    case 'protagonist_gender_is':
+    case 'protagonist_age_in_range':
       return;
   }
 }

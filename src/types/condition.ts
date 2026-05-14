@@ -19,6 +19,8 @@ export type Condition =
   | { type: 'last_action_was'; action_id: string }
   | { type: 'last_companion_was'; character_id: string }
   | { type: 'protagonist_is'; protagonist_id: string }
+  | { type: 'protagonist_gender_is'; gender: string }
+  | { type: 'protagonist_age_in_range'; min?: number; max?: number }
   | { type: 'flag_set'; flag: string }
   | { type: 'flag_not_set'; flag: string }
   | { type: 'event_seen_this_run'; event_id: string }

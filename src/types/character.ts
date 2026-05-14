@@ -25,6 +25,22 @@ export interface Character {
   /** True marks this character as selectable as a player protagonist. */
   is_protagonist?: boolean;
 
+  /**
+   * Self-identified gender label. Free-form so authors can support diverse
+   * options; common values: 'female' | 'male' | 'nonbinary' | 'fluid' |
+   * 'unspecified'. Other characters' reaction_rules can condition on this via
+   * the `protagonist_gender_is` Condition. Engine does not interpret the
+   * value beyond string equality.
+   */
+  gender?: string;
+
+  /**
+   * Age in years. Optional. Reaction rules can compare via
+   * `protagonist_age_in_range`; runs where age is undefined match no
+   * age-conditional rule.
+   */
+  age?: number;
+
   /** Character's own personality. Engine does not consume this directly; useful for AI content authoring and future NPC matching. */
   base_personality?: Record<string, number>;
 

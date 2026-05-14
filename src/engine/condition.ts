@@ -85,6 +85,19 @@ export function evaluateCondition(condition: Condition, ctx: ConditionContext): 
     case 'protagonist_is':
       return state.active_protagonist_id === condition.protagonist_id;
 
+    case 'protagonist_gender_is': {
+      const ch = content.characters.get(state.active_protagonist_id);
+      return ch?.gender === condition.gender;
+    }
+    case 'protagonist_age_in_range': {
+      const ch = content.characters.get(state.active_protagonist_id);
+      const age = ch?.age;
+      if (age === undefined) return false;
+      if (condition.min !== undefined && age < condition.min) return false;
+      if (condition.max !== undefined && age > condition.max) return false;
+      return true;
+    }
+
     case 'flag_set':
       return state.flags[condition.flag] === true;
     case 'flag_not_set':

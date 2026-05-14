@@ -276,6 +276,110 @@ describe('items', () => {
   });
 });
 
+describe('protagonist demographics', () => {
+  function ctxWithProtagonist(opts: { gender?: string; age?: number }): ConditionContext {
+    const lib: ContentLibrary = {
+      events: new Map(),
+      characters: new Map(),
+      locations: new Map(),
+      actions: new Map(),
+      items: new Map(),
+      achievements: new Map(),
+      endings: new Map(),
+      shops: new Map(),
+    };
+    // biome-ignore lint/suspicious/noExplicitAny: test fixture
+    lib.characters.set('p', {
+      id: 'p',
+      display_name: 'Player',
+      short_description: '',
+      is_protagonist: true,
+      gender: opts.gender,
+      age: opts.age,
+      portraits: { neutral: 'p.png' },
+      // biome-ignore lint/suspicious/noExplicitAny: test fixture
+    } as any);
+    return {
+      state: makeRunState({ active_protagonist_id: 'p' }),
+      progress: makeProgress(),
+      universe: makeUniverse(),
+      content: lib,
+    };
+  }
+
+  test('protagonist_gender_is matches when gender set', () => {
+    expect(
+      evaluateCondition(
+        { type: 'protagonist_gender_is', gender: 'female' },
+        ctxWithProtagonist({ gender: 'female' }),
+      ),
+    ).toBe(true);
+    expect(
+      evaluateCondition(
+        { type: 'protagonist_gender_is', gender: 'female' },
+        ctxWithProtagonist({ gender: 'male' }),
+      ),
+    ).toBe(false);
+  });
+
+  test('protagonist_gender_is fails when protagonist has no gender', () => {
+    expect(
+      evaluateCondition(
+        { type: 'protagonist_gender_is', gender: 'female' },
+        ctxWithProtagonist({}),
+      ),
+    ).toBe(false);
+  });
+
+  test('protagonist_age_in_range matches inclusive bounds', () => {
+    expect(
+      evaluateCondition(
+        { type: 'protagonist_age_in_range', min: 18, max: 25 },
+        ctxWithProtagonist({ age: 19 }),
+      ),
+    ).toBe(true);
+    expect(
+      evaluateCondition(
+        { type: 'protagonist_age_in_range', min: 18, max: 25 },
+        ctxWithProtagonist({ age: 18 }),
+      ),
+    ).toBe(true);
+    expect(
+      evaluateCondition(
+        { type: 'protagonist_age_in_range', min: 18, max: 25 },
+        ctxWithProtagonist({ age: 25 }),
+      ),
+    ).toBe(true);
+  });
+
+  test('protagonist_age_in_range fails outside bounds or when age missing', () => {
+    expect(
+      evaluateCondition(
+        { type: 'protagonist_age_in_range', min: 18, max: 25 },
+        ctxWithProtagonist({ age: 28 }),
+      ),
+    ).toBe(false);
+    expect(
+      evaluateCondition({ type: 'protagonist_age_in_range', min: 18 }, ctxWithProtagonist({})),
+    ).toBe(false);
+  });
+
+  test('open-ended min or max', () => {
+    expect(
+      evaluateCondition(
+        { type: 'protagonist_age_in_range', max: 21 },
+        ctxWithProtagonist({ age: 19 }),
+      ),
+    ).toBe(true);
+    expect(
+      evaluateCondition(
+        { type: 'protagonist_age_in_range', min: 30 },
+        ctxWithProtagonist({ age: 32 }),
+      ),
+    ).toBe(true);
+  });
+});
+
 describe('custom', () => {
   test('registered handler runs', () => {
     const ctx = makeCtx(makeRunState());
