@@ -872,6 +872,13 @@ a {
     transform 220ms ease;
 }
 
+/* Mobile: hide in-scene hotspots while a dialog is active.
+   The action ribbon row is conditionally not rendered when dialogActive;
+   the travel topbar button is also disabled by its dialogActive prop. */
+.rl-mobile-stage[data-dialog="true"] .rl-hotspots {
+  display: none;
+}
+
 /* Portrait layer (speaker) */
 .rl-portrait-layer {
   position: absolute;
@@ -990,10 +997,12 @@ a {
 
 /* Companion picker modal */
 .rl-modal-backdrop {
-  position: absolute;
+  /* position: fixed so the modal always covers the full viewport regardless of
+     any positioned ancestor / scroll container in the rendered tree. */
+  position: fixed;
   inset: 0;
   background: rgba(0, 0, 0, 0.6);
-  z-index: 7;
+  z-index: 50;
   display: flex;
   align-items: center;
   justify-content: center;
@@ -1158,20 +1167,21 @@ a {
   inset: 0;
 }
 
-/* Raise portrait so dialog box doesn't cover the face on a short scene area. */
+/* Portrait sits with its feet just above the dialog box and head reaching the
+   upper third of the scene, so neither the dialog nor the topbar covers the face. */
 .rl-mobile-scene .rl-portrait-layer {
-  bottom: clamp(160px, 28vh, 240px);
+  bottom: clamp(110px, 16vh, 160px);
 }
 
 .rl-mobile-scene .rl-portrait-layer__sprite {
-  height: clamp(220px, 32vh, 360px);
+  height: clamp(320px, 50vh, 520px);
   max-height: none;
 }
 
 .rl-mobile-scene .rl-portrait-layer__placeholder {
-  height: clamp(180px, 26vh, 280px);
-  width: clamp(110px, 18vh, 180px);
-  font-size: 2.4rem;
+  height: clamp(220px, 36vh, 380px);
+  width: clamp(140px, 22vh, 240px);
+  font-size: 2.6rem;
 }
 
 .rl-mobile-scene .rl-dialog[data-position="bottom"] {
@@ -1191,13 +1201,13 @@ a {
   font-size: 0.95rem;
 }
 
-/* Bottom bar — status btn (left) + action ribbon (center) + end-turn btn (right) */
+/* Bottom bar — status btn (left) + end-turn btn (right). Ribbon row is above. */
 .rl-bottom-bar {
   flex-shrink: 0;
   display: flex;
-  align-items: stretch;
-  gap: 8px;
-  padding: 10px;
+  align-items: center;
+  gap: 12px;
+  padding: 10px 14px;
   background: rgba(8, 10, 16, 0.92);
   backdrop-filter: blur(16px) saturate(1.1);
   border-top: 1px solid rgba(255, 255, 255, 0.14);
@@ -1206,14 +1216,14 @@ a {
   z-index: 6;
 }
 
-.rl-bottom-bar__status,
-.rl-bottom-bar__end-turn {
+.rl-bottom-bar__status {
   flex-shrink: 0;
   width: 56px;
   height: 56px;
   border-radius: 50%;
   background: rgba(255, 255, 255, 0.06);
-  border: 1.5px solid rgba(255, 255, 255, 0.2);
+  border: 2px solid var(--rolivino-color-accent);
+  box-shadow: 0 0 0 3px rgba(245, 158, 11, 0.18);
   color: inherit;
   display: inline-flex;
   align-items: center;
@@ -1225,11 +1235,6 @@ a {
   font-size: 1.2rem;
 }
 
-.rl-bottom-bar__status {
-  border-color: var(--rolivino-color-accent);
-  box-shadow: 0 0 0 3px rgba(245, 158, 11, 0.18);
-}
-
 .rl-bottom-bar__status img {
   width: 100%;
   height: 100%;
@@ -1237,42 +1242,61 @@ a {
 }
 
 .rl-bottom-bar__end-turn {
+  margin-left: auto;
+  padding: 12px 22px;
+  font-family: var(--rolivino-font-heading);
+  font-size: 0.92rem;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
   background: linear-gradient(135deg, var(--rolivino-color-accent), #d97706);
   color: #1f1300;
-  border-color: var(--rolivino-color-accent);
+  border: 1px solid var(--rolivino-color-accent);
+  border-radius: 10px;
+  cursor: pointer;
   box-shadow: 0 6px 16px rgba(245, 158, 11, 0.35);
+  transition:
+    filter 120ms ease,
+    transform 120ms ease,
+    box-shadow 120ms ease,
+    background 120ms ease,
+    border-color 120ms ease;
 }
 
-.rl-bottom-bar__end-turn:hover:not(:disabled) {
-  filter: brightness(1.08);
-  color: #1f1300; /* keep text dark on the bright button — fixes the desktop hover-invisible-text bug too */
-  background: linear-gradient(135deg, var(--rolivino-color-accent), #d97706);
-  border-color: var(--rolivino-color-accent);
+.rl-bottom-bar__end-turn:hover:not(:disabled),
+.rl-bottom-bar__end-turn:focus-visible:not(:disabled) {
+  filter: brightness(1.18) saturate(1.1);
+  color: #1f1300;
+  background: linear-gradient(135deg, #fbbf24, var(--rolivino-color-accent));
+  border-color: #fbbf24;
+  transform: translateY(-1px);
+  box-shadow:
+    0 10px 26px rgba(245, 158, 11, 0.55),
+    0 0 0 3px rgba(251, 191, 36, 0.35);
 }
 
 .rl-bottom-bar__end-turn:disabled {
-  filter: grayscale(1) brightness(0.6);
+  filter: grayscale(1) brightness(0.55);
   cursor: not-allowed;
   box-shadow: none;
 }
 
-.rl-bottom-bar__ribbon {
-  flex: 1;
-  min-width: 0;
-  display: flex;
-  align-items: center;
+/* Action ribbon row (second from bottom) */
+.rl-ribbon-row {
+  flex-shrink: 0;
+  background: rgba(8, 10, 16, 0.6);
+  border-top: 1px solid rgba(255, 255, 255, 0.06);
+  z-index: 5;
+  padding: 8px 6px;
+  position: relative;
 }
 
-/* Horizontal action ribbon */
 .rl-ribbon {
-  flex: 1;
-  min-width: 0;
   display: flex;
   align-items: stretch;
-  gap: 8px;
+  gap: 10px;
   overflow-x: auto;
-  overflow-y: hidden;
-  padding: 2px 4px;
+  overflow-y: visible;
+  padding: 2px 6px;
   scroll-snap-type: x proximity;
   scrollbar-width: thin;
 }
@@ -1286,25 +1310,29 @@ a {
 }
 
 .rl-ribbon__empty {
-  font-size: 0.8rem;
+  font-size: 0.85rem;
   opacity: 0.7;
-  padding: 8px 12px;
+  padding: 12px 16px;
+}
+
+.rl-ribbon__cell {
+  position: relative;
 }
 
 .rl-ribbon__card {
   flex-shrink: 0;
-  min-width: 110px;
-  max-width: 180px;
+  min-width: 130px;
+  max-width: 200px;
   scroll-snap-align: start;
-  padding: 8px 12px;
+  padding: 12px 14px;
   background: rgba(255, 255, 255, 0.06);
-  border: 1px solid rgba(255, 255, 255, 0.14);
+  border: 1px solid rgba(255, 255, 255, 0.16);
   border-radius: 10px;
   color: inherit;
   cursor: pointer;
   display: flex;
   flex-direction: column;
-  gap: 3px;
+  gap: 4px;
   text-align: left;
   font: inherit;
   transition:
@@ -1326,19 +1354,82 @@ a {
 
 .rl-ribbon__title {
   font-family: var(--rolivino-font-heading);
-  font-size: 0.92rem;
+  font-size: 0.95rem;
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
 }
 
 .rl-ribbon__cost {
-  font-size: 0.72rem;
+  font-size: 0.78rem;
   color: var(--rolivino-color-accent);
   font-variant-numeric: tabular-nums;
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
+}
+
+/* Floating popover above the card (hover desktop / long-press touch) */
+.rl-ribbon__popover {
+  position: absolute;
+  left: 0;
+  bottom: calc(100% + 10px);
+  min-width: 220px;
+  max-width: 280px;
+  padding: 12px 14px;
+  background: rgba(8, 10, 16, 0.96);
+  border: 1px solid var(--rolivino-color-accent);
+  border-radius: 10px;
+  color: #f4f4f5;
+  font-size: 0.85rem;
+  line-height: 1.45;
+  box-shadow: 0 18px 36px rgba(0, 0, 0, 0.55);
+  pointer-events: none;
+  z-index: 30;
+  animation: rl-popover-in 120ms ease-out both;
+}
+
+.rl-ribbon__popover::after {
+  content: "";
+  position: absolute;
+  left: 22px;
+  top: 100%;
+  border: 7px solid transparent;
+  border-top-color: var(--rolivino-color-accent);
+}
+
+@keyframes rl-popover-in {
+  from {
+    opacity: 0;
+    transform: translateY(4px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+.rl-ribbon__popover-title {
+  font-family: var(--rolivino-font-heading);
+  font-size: 0.95rem;
+  margin-bottom: 4px;
+  color: var(--rolivino-color-accent);
+}
+
+.rl-ribbon__popover-desc {
+  margin-bottom: 6px;
+  opacity: 0.92;
+}
+
+.rl-ribbon__popover-cost {
+  font-variant-numeric: tabular-nums;
+  color: var(--rolivino-color-accent);
+}
+
+.rl-ribbon__popover-reason {
+  margin-top: 4px;
+  font-style: italic;
+  opacity: 0.75;
 }
 
 .rl-ribbon__detail-desc {
@@ -1400,15 +1491,35 @@ a {
   font-size: 0.92rem;
 }
 
-/* Status modal body */
+/* Status modal */
+.rl-status-modal__close {
+  background: var(--rolivino-color-accent);
+  color: #1f1300;
+  border: none;
+  padding: 0.5em 1.2em;
+  border-radius: 6px;
+  font-family: var(--rolivino-font-heading);
+  font-size: 0.85rem;
+  cursor: pointer;
+}
+
+.rl-status-modal__close:hover {
+  filter: brightness(1.1);
+  color: #1f1300;
+  background: var(--rolivino-color-accent);
+}
+
 .rl-status-modal__body {
   flex: 1;
   overflow-y: auto;
-  padding: 16px 16px 24px;
+  padding: 20px 20px 28px;
   display: flex;
   flex-direction: column;
   align-items: center;
-  gap: 8px;
+  gap: 6px;
+  max-width: 560px;
+  width: 100%;
+  margin: 0 auto;
 }
 
 .rl-status-modal__portrait {
@@ -1425,6 +1536,7 @@ a {
   font-family: var(--rolivino-font-heading);
   font-size: 2.4rem;
   color: #f4f4f5;
+  flex-shrink: 0;
 }
 
 .rl-status-modal__portrait img {
@@ -1435,7 +1547,7 @@ a {
 
 .rl-status-modal__name {
   font-family: var(--rolivino-font-heading);
-  font-size: 1.2rem;
+  font-size: 1.25rem;
   letter-spacing: 0.04em;
   margin-bottom: 4px;
 }
@@ -1446,46 +1558,89 @@ a {
   font-size: 0.72rem;
   letter-spacing: 0.18em;
   text-transform: uppercase;
-  opacity: 0.65;
-  margin-top: 12px;
+  opacity: 0.7;
+  margin-top: 14px;
 }
 
 .rl-status-modal__resources {
   align-self: stretch;
-  display: grid;
-  grid-template-columns: 5em 1fr auto;
-  column-gap: 10px;
-  row-gap: 8px;
-  align-items: center;
-  font-size: 0.9rem;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.rl-status-modal__resource {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding: 10px 12px;
+  background: rgba(255, 255, 255, 0.04);
+  border: 1px solid rgba(255, 255, 255, 0.1);
+  border-radius: 10px;
+}
+
+.rl-status-modal__resource-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: 12px;
+}
+
+.rl-status-modal__resource-label {
+  font-family: var(--rolivino-font-heading);
+  font-size: 0.95rem;
+  letter-spacing: 0.04em;
+}
+
+.rl-status-modal__resource-value {
+  font-variant-numeric: tabular-nums;
+  font-size: 0.85rem;
+  opacity: 0.92;
+}
+
+.rl-status-modal__resource-track {
+  height: 8px;
+  background: rgba(255, 255, 255, 0.1);
+  border-radius: 999px;
+  overflow: hidden;
+}
+
+.rl-status-modal__resource-fill {
+  height: 100%;
+  width: var(--fill, 0%);
+  background: linear-gradient(90deg, var(--rolivino-color-accent), #fbbf24);
+  border-radius: 999px;
+  transition: width 220ms ease;
 }
 
 .rl-status-modal__skills {
   align-self: stretch;
-  display: grid;
-  grid-template-columns: 1fr auto;
-  row-gap: 6px;
-  column-gap: 10px;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
   font-size: 0.9rem;
 }
 
 .rl-status-modal__skill {
-  display: contents;
+  display: flex;
+  justify-content: space-between;
+  padding: 6px 10px;
+  background: rgba(255, 255, 255, 0.03);
+  border-radius: 6px;
 }
 
 .rl-status-modal__skill span:last-child {
   font-variant-numeric: tabular-nums;
-  text-align: right;
   color: var(--rolivino-color-accent);
 }
 
-/* Travel list (full-screen sheet) */
+/* Travel list / Status modal — full-screen sheet */
 .rl-travel {
-  position: absolute;
+  position: fixed;
   inset: 0;
-  background: rgba(8, 10, 16, 0.94);
+  background: rgba(8, 10, 16, 0.96);
   backdrop-filter: blur(18px);
-  z-index: 8;
+  z-index: 60;
   display: flex;
   flex-direction: column;
   color: #f4f4f5;

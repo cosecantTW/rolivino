@@ -75,7 +75,7 @@ export function MobileInRunLayout({
   const portraitInitial = (loc(portraitChar?.display_name).trim()[0] ?? '?').toUpperCase();
 
   return (
-    <div className="rl-mobile-stage">
+    <div className="rl-mobile-stage" data-dialog={dialogActive ? 'true' : 'false'}>
       {/* Top bar */}
       <div className="rl-mobile-topbar">
         <div className="rl-mobile-topbar__info">
@@ -162,7 +162,19 @@ export function MobileInRunLayout({
         {children /* background + hotspots + portrait + dialog */}
       </div>
 
-      {/* Bottom bar */}
+      {/* Action ribbon row (second from bottom) — hidden during dialog. */}
+      {!dialogActive && currentLocation && (
+        <ActionRibbon
+          bundle={bundle}
+          run={run}
+          progress={progress}
+          location={currentLocation}
+          disabled={dialogActive}
+          onExecute={onAction}
+        />
+      )}
+
+      {/* Bottom bar: status (left) + end-turn (right) only. */}
       <div className="rl-bottom-bar">
         <button
           type="button"
@@ -173,39 +185,13 @@ export function MobileInRunLayout({
           {portraitUrl ? <img src={portraitUrl} alt="" /> : <span>{portraitInitial}</span>}
         </button>
 
-        <div className="rl-bottom-bar__ribbon">
-          {currentLocation && (
-            <ActionRibbon
-              bundle={bundle}
-              run={run}
-              progress={progress}
-              location={currentLocation}
-              disabled={dialogActive}
-              onExecute={onAction}
-            />
-          )}
-        </div>
-
         <button
           type="button"
           className="rl-bottom-bar__end-turn"
-          aria-label={t('in_run.end_turn')}
           disabled={dialogActive}
           onClick={onEndTurn}
         >
-          <svg
-            width="22"
-            height="22"
-            viewBox="0 0 22 22"
-            aria-hidden="true"
-            fill="none"
-            stroke="currentColor"
-            strokeWidth="2.2"
-            strokeLinecap="round"
-            strokeLinejoin="round"
-          >
-            <polygon points="6,4 17,11 6,18" />
-          </svg>
+          {t('in_run.end_turn')}
         </button>
       </div>
 

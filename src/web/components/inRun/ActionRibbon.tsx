@@ -1,13 +1,15 @@
 /**
  * ActionRibbon — horizontal scrollable list of current-location actions.
  *
- * Tapping a card opens a centered detail sheet that surfaces description /
- * cost / unavailability reason and an explicit "Execute" CTA, so accidental
- * touches on small screens don't fire actions. Mouse hover on the card also
- * highlights the same info inline so the desktop side-effect is intentional.
+ * Interaction model:
+ *   - Tap (touch) or click (mouse) → executes the action immediately.
+ *   - Hover (mouse) or long-press (touch, ~280ms) → reveals a floating
+ *     description popover ABOVE the card. Pointer release / leave dismisses
+ *     it, and during a long-press the subsequent click is suppressed so a
+ *     "show me the description" gesture never accidentally fires the action.
  */
 
-import { useState } from 'react';
+import { useCallback, useRef, useState } from 'react';
 import type { Action } from '../../../types/action';
 import type { Location } from '../../../types/location';
 import type { PlayerProgress } from '../../../types/progress';
@@ -25,96 +27,109 @@ interface Props {
   onExecute: (action: Action) => void;
 }
 
+const LONG_PRESS_MS = 280;
+
 export function ActionRibbon({ bundle, run, progress, location, disabled, onExecute }: Props) {
   const { t, loc } = useI18n();
-  const [openId, setOpenId] = useState<string | null>(null);
+  const [previewId, setPreviewId] = useState<string | null>(null);
+  const longPressTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const longPressFired = useRef(false);
 
   const actions = location.available_action_ids
     .map((id) => bundle.content.actions.get(id))
     .filter((a): a is Action => a !== undefined);
 
-  const openAction = openId ? actions.find((a) => a.id === openId) : undefined;
+  const showPreview = useCallback((id: string) => setPreviewId(id), []);
+  const hidePreview = useCallback(() => setPreviewId(null), []);
+
+  function handlePointerDown(id: string) {
+    longPressFired.current = false;
+    longPressTimer.current = setTimeout(() => {
+      longPressFired.current = true;
+      showPreview(id);
+    }, LONG_PRESS_MS);
+  }
+
+  function clearTimer() {
+    if (longPressTimer.current) {
+      clearTimeout(longPressTimer.current);
+      longPressTimer.current = null;
+    }
+  }
+
+  function handlePointerUp() {
+    clearTimer();
+    // Keep the preview visible only while the press is held; release dismisses.
+    if (longPressFired.current) hidePreview();
+  }
+
+  function handlePointerCancel() {
+    clearTimer();
+    longPressFired.current = false;
+    hidePreview();
+  }
 
   return (
-    <>
+    <div className="rl-ribbon-row">
       <div className="rl-ribbon">
         {actions.length === 0 && <div className="rl-ribbon__empty">{t('in_run.action.empty')}</div>}
         {actions.map((a) => {
           const info = checkActionAvailability(a, bundle, run, progress, loc, t);
           const costs = formatActionCosts(a, bundle, loc);
+          const isDisabled = !info.available || disabled;
           return (
-            <button
-              key={a.id}
-              type="button"
-              className="rl-ribbon__card"
-              data-disabled={!info.available || disabled ? 'true' : 'false'}
-              onClick={() => setOpenId(a.id)}
-            >
-              <span className="rl-ribbon__title">{loc(a.label)}</span>
-              {costs && <span className="rl-ribbon__cost">{costs}</span>}
-            </button>
+            <div key={a.id} className="rl-ribbon__cell">
+              {previewId === a.id && (
+                <div className="rl-ribbon__popover" role="tooltip">
+                  <div className="rl-ribbon__popover-title">{loc(a.label)}</div>
+                  {(a.effect_hint || a.description) && (
+                    <div className="rl-ribbon__popover-desc">
+                      {loc(a.effect_hint ?? a.description)}
+                    </div>
+                  )}
+                  {costs && <div className="rl-ribbon__popover-cost">{costs}</div>}
+                  {!info.available && info.reason && (
+                    <div className="rl-ribbon__popover-reason">{info.reason}</div>
+                  )}
+                </div>
+              )}
+              <button
+                type="button"
+                className="rl-ribbon__card"
+                data-disabled={isDisabled ? 'true' : 'false'}
+                disabled={isDisabled}
+                onMouseEnter={() => showPreview(a.id)}
+                onMouseLeave={() => {
+                  hidePreview();
+                  longPressFired.current = false;
+                }}
+                onFocus={() => showPreview(a.id)}
+                onBlur={hidePreview}
+                onPointerDown={(e) => {
+                  if (e.pointerType === 'touch') handlePointerDown(a.id);
+                }}
+                onPointerUp={(e) => {
+                  if (e.pointerType === 'touch') handlePointerUp();
+                }}
+                onPointerCancel={handlePointerCancel}
+                onPointerLeave={handlePointerCancel}
+                onClick={() => {
+                  if (longPressFired.current) {
+                    // Long-press already showed the preview — suppress accidental fire.
+                    longPressFired.current = false;
+                    return;
+                  }
+                  hidePreview();
+                  onExecute(a);
+                }}
+              >
+                <span className="rl-ribbon__title">{loc(a.label)}</span>
+                {costs && <span className="rl-ribbon__cost">{costs}</span>}
+              </button>
+            </div>
           );
         })}
       </div>
-
-      {openAction &&
-        (() => {
-          const info = checkActionAvailability(openAction, bundle, run, progress, loc, t);
-          const costs = formatActionCosts(openAction, bundle, loc);
-          const canExecute = info.available && !disabled;
-          return (
-            // biome-ignore lint/a11y/noStaticElementInteractions: backdrop is a decorative close affordance; cancel button + Escape provide accessible alternatives.
-            <div
-              className="rl-modal-backdrop"
-              onClick={() => setOpenId(null)}
-              onKeyDown={(e) => {
-                if (e.key === 'Escape') setOpenId(null);
-              }}
-            >
-              <div
-                className="rl-modal"
-                role="dialog"
-                aria-modal="true"
-                aria-label={loc(openAction.label)}
-                onClick={(e) => e.stopPropagation()}
-                onKeyDown={(e) => e.stopPropagation()}
-                style={{ maxWidth: 420 }}
-              >
-                <div className="rl-modal__title">{loc(openAction.label)}</div>
-                {(openAction.effect_hint || openAction.description) && (
-                  <p className="rl-ribbon__detail-desc">
-                    {loc(openAction.effect_hint ?? openAction.description)}
-                  </p>
-                )}
-                {costs && (
-                  <p className="rl-ribbon__detail-cost">
-                    <b>{costs}</b>
-                  </p>
-                )}
-                {!canExecute && info.reason && (
-                  <p className="rl-ribbon__detail-reason">{info.reason}</p>
-                )}
-                <div className="rl-modal__footer">
-                  <button type="button" onClick={() => setOpenId(null)}>
-                    {t('common.cancel')}
-                  </button>
-                  <button
-                    type="button"
-                    className="rl-ribbon__detail-go"
-                    disabled={!canExecute}
-                    onClick={() => {
-                      setOpenId(null);
-                      onExecute(openAction);
-                    }}
-                    style={{ marginLeft: 8 }}
-                  >
-                    {t('in_run.action.execute')}
-                  </button>
-                </div>
-              </div>
-            </div>
-          );
-        })()}
-    </>
+    </div>
   );
 }
