@@ -1,14 +1,16 @@
 # 遊戲自訂模擬規則：引擎擴充設計草案
 
-日期：2026-10-12。狀態：草案，供 review；本次未修改引擎程式。
+更新：2026-10-15，依 candidate_city 第二輪 review 修訂。狀態：實作者提案，未改引擎程式。使用者不需選 hook／runner 架構；驗收聚焦可玩、可保存、可換劇本。
 
-需求來源：`candidate_city`，一場選戰的敘事 roguelike。遊戲設計見 [產品概述](../../candidate_city/docs/PRODUCT_OVERVIEW.md)。本文件是提案，不取代現有型別與 [runtime_flow.md](runtime_flow.md)。
+需求來源：`candidate_city`，六都舞台、約三十秒一週的選戰 roguelike。遊戲設計見 [產品概述](../../candidate_city/docs/PRODUCT_OVERVIEW.md)。本文件是提案，不取代現有型別與 [runtime_flow.md](runtime_flow.md)。
 
 ## 1. 目標與邊界
 
 讓遊戲專案定義自己的局勢狀態、每回合模擬與最終結算，同時保留引擎的內容載入、行動、事件、成就與結局。引擎程式不包含選民、得票、媒體或國家等題材名詞；它只執行由應用程式註冊的規則。
 
 不重寫 reducer，不建立動態外掛市場，不從內容 JSON 或 pass code 載入可執行程式，不增加 runtime LLM。遊戲演算法留在遊戲專案；JSON 與資產繼續沿用 universe 打包流程。
+
+劇本可改城市、週數與候選人數。短模式每週一主決策、一插曲，不能被 VN 自動掃描額外抽卡；玩家結果只有票數、得票率、投票率、催票率、輸贏與至多一句建議。
 
 ## 2. 已確認的現況與缺口
 
@@ -22,7 +24,7 @@
 | `src/web/state.ts` | React session/progress state | 目前沒有實際的存檔持久化；重新整理會失去進度。這是程式現況，不應因文件提到 autosave 就當作已完成 |
 | `src/engine/content_hasher.ts` | universe/content JSON 的 SHA-256 | 不涵蓋遊戲規則程式；相同內容與 seed 搭配不同規則不能保證相同結果 |
 | `src/cli/pack_universe.ts`、`src/web/server.ts` | JSON/資產打包與 universe API | 複製內容不會自動把遊戲的 TypeScript 模組編入瀏覽器 |
-| `src/web/components/RunEndScreen.tsx` | 結局、reveal scenes 與基本摘要 | 沒有遊戲自訂結果與事後回顧的位置 |
+| `src/web/components/RunEndScreen.tsx` | 結局、reveal scenes 與基本摘要 | 沒有遊戲自訂精簡結果與報告分享的位置 |
 
 ## 3. 方案比較
 
@@ -83,7 +85,7 @@ export interface MechanicsModule {
 - `Universe.mechanics?: MechanicsDeclaration`：遊戲選用的規則及設定；設定放在 universe 內，納入既有內容 hash，不另加 loader 不認識的 JSON 目錄。
 - `RunState.mechanics?: MechanicsState`：保存遊戲局勢與已結算結果。
 - `ReducerContext.mechanicsModules?: Record<string, MechanicsModule>`：由應用程式註冊的可信模組。
-- `RunHistoryEntry.mechanics_summary?: { module_id: string; module_version: string; result: JsonValue }`：模組 id、版本與最終結果；詳細回顧保留在終局存檔，先不無限累積完整逐回合狀態。
+- `RunHistoryEntry.mechanics_summary?: { module_id: string; module_version: string; result: JsonValue }`：模組 id、版本與最終結果；開發紀錄保留在終局存檔，先不無限累積完整逐回合狀態。
 
 沿用既有 custom effects/predicates；它們透過 `run.mechanics.data` 讀寫遊戲資料。模組的 `validateState` 在載入存檔及成功 dispatch 提交前執行。所有 numbers 必須有限，禁止 NaN/Infinity、循環參照、Map、函式與 Date。
 
@@ -115,11 +117,21 @@ export interface MechanicsModule {
 - `finalize` 產生具體結果；ending predicates 讀取結果，決定敘事結局。
 - 每個 hook 修改 state 後檢查成就；finalize 必須寫入 result，終局成就可讀取結果。沒有 mechanics 的 universe 保留原次序，不藉本需求改寫舊行為。
 - 最終事件有待選項時仍禁止結束回合；選項完成後由玩家再結束回合。
-- hook 不直接觸發新的待選事件。若要讓玩家處理結果，將下一回合適用的事件 id 排入既有 queue；終局回顧由結果畫面呈現。
+- hook 不直接觸發新的待選事件。若要讓玩家處理結果，將下一回合適用的事件 id 排入既有 queue；最後插曲與精簡結果由遊戲畫面呈現。
 - 最後一回合的 endTurn 不排入終局後才需選擇的事件；機械結果不依賴下一個不存在的回合。
 - 放棄一局沿用現有 abandon 語意，不執行 finalize，也不發放完成一局的獎勵。
 - 若 hook/validator 拋錯，還原整次 dispatch 的輸入 session/progress，回傳新增的 `mechanics_failed` typed error，含 module_id、stage 與簡短 reason；不提交消耗、RNG 推進或半份結果。
 - hook 不能改 universe identity、current_turn、玩家選擇紀錄、active protagonist 或任意其他遊戲的 progress；引擎在提交前驗證 identity/lifecycle 不變量。
+
+## 5.1 短回合接法
+
+主卡沿用 select_choice 與 custom effects，遊戲狀態記錄本週主選擇已完成；endTurn 拒絕未選就跳週。主卡完成後進入 end_turn，模組更新局勢、選定並套用一張插曲，將 id 與短結果存入 weekly_summary。
+
+遊戲殼先呈現剛結束週的插曲，再顯示下一週主卡；最後週也先呈現插曲再顯示開票。呈現游標納入保存，render／下一步按鈕只讀既有結果，不重新抽樣或套用效果。
+
+插曲的可執行設定放 mechanics.config，文案可引用 content event id；插曲本身不能再成為自然掃描候選。以 fixture 驗證 turn-start／choice／action 不額外抽卡。同週重複操作不產生第二張插曲。沒有第二次主決策或必要破案步驟。
+
+這由遊戲殼與規則組合完成，不在通用引擎硬寫 candidate_city。既有 VN 維持原流程。
 
 ## 6. 亂數、版本與保存
 
@@ -156,15 +168,17 @@ export interface MechanicsModule {
 
 ### UI extension
 
-App runtime 提供可選 `renderRunPanel`、`renderRunResult`；遊戲用它們呈現局勢、開票與回顧，未提供時沿用原畫面。前端 availability evaluators 及資源 derivation 的 context 也要沿用 runner 的 registries，避免 reducer 可執行但 UI 或資源查詢先拋錯。具體 slot props 見修改計畫。
+App runtime 提供可選 `renderInRun`、`renderRunResult`，分別取代 in-run 與結果主內容；未提供時沿用原 VN 畫面。前者呈現短卡，後者呈現精簡報告與分享，不強制附上人格分數或教學回顧。前端 availability evaluators 及資源 derivation 的 context 也要沿用 runner 的 registries，避免 reducer 可執行但 UI 或資源查詢先拋錯。具體 slot props 見修改計畫。
 
 RuntimeRegistries 另有 `starterItemIds?: readonly string[]`：遊戲明確指定起始可用道具，空陣列表示沒有；省略時保留目前 demo 的首件 loadout 解鎖行為。初始化只加入存在的 loadout ids、不移除已有解鎖，也不因重開反覆套用道具效果。Web 與 CLI 共同使用此規則。
 
 ## 8. Pass code 的邊界
 
-已確認只分享開局道具相關資訊，沒有 seed。尚未確認是贈送解鎖資格或分享已解鎖配裝；見 [review 清單](../../candidate_city/docs/REVIEW_CHECKLIST.md)。引擎本期不先建立通用兌換碼平台。
+已確認：報告中的道具可由接收者永久解鎖。報告／pass code 只含格式版本、劇本／內容版本、角色、難度、結果摘要與道具 id；不含 seed、RNG、完整 intents 或 session。
 
-兩種選擇都只引用本機內容已有的 loadout item id，仍驗證種類與 slot 上限；不包含 session、RNG 或可執行程式。若選擇分享解鎖資格，由候選城市的 pass-code 模組更新 progress 後保存；如果選擇配裝，未解鎖的道具不能藉匯入跳過驗證。這是社群分享功能，不是付費憑證。
+解鎖驗證已知道具與 loadout 種類，不以本局槽數限制收藏；下一局帶入才套用難度槽數。新增純函式 grantLoadoutItems(progress, itemIds, content)，由進度更新及保存 API 呼叫；不改接收者正在玩的 run，重複領取不疊加。
+
+candidate_city 先使用單一 universe，config.scenarios 依 scenario_id 區分劇本，道具庫共用。不建立任意 universe 交易平台。報告入口由遊戲專案提供，靜態 URL fragment／pass code 即可；不做帳號、付費或單次兌換憑證。
 
 ## 9. 相容性與驗收
 
@@ -177,11 +191,10 @@ RuntimeRegistries 另有 `starterItemIds?: readonly string[]`：遊戲明確指�
 7. custom predicates 的畫面判斷與 reducer 判斷一致；missing handler 有可讀錯誤。
 8. outcome/report render 不抽亂數、不改 state；反覆切換畫面不改結果。
 
-## 10. 需 review 的決策
+## 10. 對外驗收與內部決策
 
-- 是否接受三個 lifecycle hook，而不是讓內容事件控制開票時機？
-- 是否接受遊戲保有自己的 Web/CLI 入口，引擎只提供可重用 runner？
-- 是否將 autosave 與自訂結果呈現視為第一個可玩版本的必要依賴？
-- 本草案的型別名稱與 slot props 可以調整；教育效果、模型係數與票制均由遊戲文件處理。
+使用者已將技術方式交給實作者，不再請使用者選 hook 名稱與 App 組織。對外驗收：短回合可玩、2／3／6 人劇本可重用、民調與結果可自訂、保存正確、分享能永久解鎖道具且不帶 seed。
+
+機構效應、六都人物、跨境壓力與短卡留在遊戲層。玩家端不增加教學回顧、必要查案或反思問卷。
 
 下一份文件：[修改計畫](game_mechanics_extension_plan.md)。
