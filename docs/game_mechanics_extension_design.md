@@ -1,6 +1,6 @@
 # 遊戲自訂模擬規則：引擎擴充設計草案
 
-更新：2026-10-15，依 candidate_city 第二輪 review 修訂。狀態：實作者提案，未改引擎程式。使用者不需選 hook／runner 架構；驗收聚焦可玩、可保存、可換劇本。
+更新：2026-10-17，依 candidate_city 數值玩法與原創事件修訂。狀態：實作者提案，未改引擎程式。使用者不需選 hook／runner 架構；驗收聚焦可玩、可保存、可換劇本。
 
 需求來源：`candidate_city`，六都舞台、約三十秒一週的選戰 roguelike。遊戲設計見 [產品概述](../../candidate_city/docs/PRODUCT_OVERVIEW.md)。本文件是提案，不取代現有型別與 [runtime_flow.md](runtime_flow.md)。
 
@@ -132,6 +132,14 @@ export interface MechanicsModule {
 插曲的可執行設定放 mechanics.config，文案可引用 content event id；插曲本身不能再成為自然掃描候選。以 fixture 驗證 turn-start／choice／action 不額外抽卡。同週重複操作不產生第二張插曲。沒有第二次主決策或必要破案步驟。
 
 這由遊戲殼與規則組合完成，不在通用引擎硬寫 candidate_city。既有 VN 維持原流程。
+
+## 5.2 明確數值與效果預覽
+
+遊戲層提供同一個純函式 resolveDecisionEffects，輸入當前狀態、選項效果與適用修飾，輸出有效成本、能力值變化與狀態變化。短卡預覽與既有 custom effect 提交共用它，不另寫一套顯示公式。
+
+修飾先固定加減、再倍率、最後四捨五入與上限；成本與收益分開處理。先驗證修飾後成本才提交，成本不足不部分更新。有限已知效果類型足夠，不在引擎建立任意遊戲 DSL。
+
+遊戲狀態保存道具修飾、狀態剩餘週數／次數與已結算效果；每週及最後投票都只讀提交後資料。四個能力值、投票權重與敘事情境留在遊戲層。僅換文案而不改 effects／tags，結果必須不變；用此測試確認機制沒有依賴新聞 id 或作者指定勝者。
 
 ## 6. 亂數、版本與保存
 

@@ -8,7 +8,7 @@
 
 **技術：** 既有 Bun、TypeScript、React、Zod、Biome；本期不增加 runtime dependencies。
 
-**設計依據：** [game_mechanics_extension_design.md](game_mechanics_extension_design.md)。更新：2026-10-15。狀態：未執行的技術提案。遊戲規則、事件與報告頁留在遊戲專案；通用解鎖／保存 API 屬於此計畫。使用者不需選內部架構。
+**設計依據：** [game_mechanics_extension_design.md](game_mechanics_extension_design.md)。更新：2026-10-17。狀態：未執行的技術提案。遊戲規則、事件與報告頁留在遊戲專案；通用解鎖／保存 API 屬於此計畫。使用者不需選內部架構。
 
 ## 共通限制
 
@@ -110,6 +110,15 @@ interface AppRuntime extends RuntimeRegistries {
 - [ ] 新增 grantLoadoutItems(progress: PlayerProgress, itemIds: readonly string[], content: ContentLibrary): PlayerProgress；全批先驗證已知 loadout，再用 Set 合併。UseEngine 提供 unlockItems(itemIds: readonly string[]): void 更新 progress 並經保存路徑寫入，session 不變。測試無效批次不部分解鎖、重複領取不堆疊、零槽仍可收藏。
 - [ ] 保留既有 CLI 命令，將互動主程序放入 `playContent`，由 `import.meta.main` 啟動，讓遊戲可使用靜態 runner。
 - [ ] 跑 targeted tests、typecheck、改動檔案 lint；人工確認無 runtime 的 Web/CLI 仍開局。完成後 commit。
+
+### 遊戲層數值 resolver 的整合驗收
+
+本實作不把曝光／信任／組織／熱度寫進引擎。candidate_city 負責 resolveDecisionEffects 與投票模型，engine custom effect 執行其結果，短卡使用同一函式預覽。
+
+- [ ] 以 fake effect 驗證 preview 與提交的差值一致，包含 cap、成本減免、倍率與單次防護狀態。
+- [ ] 測試修飾後可支付但原始成本較高的情況，不能先以原始成本錯誤拒絕。
+- [ ] 測試同一 effects／tags 換不同標題／情境，state 與最終結果相同。
+- [ ] 測試最後週仍套用插曲、持續效果與狀態後才 finalize；讀檔不重複套用。
 
 ## 任務 4：真正的 autosave 與版本檢查
 
